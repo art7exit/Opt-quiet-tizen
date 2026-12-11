@@ -20,7 +20,7 @@ public sealed class QuietHome : NUIApplication
  const string ConfigPath="/opt/usr/home/owner/data/quiet-home-config.json";
  const string AppsDataPath="/opt/usr/home/owner/data/quiet-home-apps.json";
 
- sealed class Slot { public View Card,Shadow,FocusRing; public TextLabel Label,Desc; public string Name,Action,Description; public int Row,X,Y,W,H; }
+ sealed class Slot { public View Card,Shadow,FocusRing; public TextLabel Label,Desc; public string Name,Action,Description; public int Row,X,Y,W,H; public bool FillFocus; public View Mark; }
  sealed class CachedArtwork { public ImageView Image; public View Parent; }
 
  readonly List<Slot> slots=new List<Slot>();
@@ -354,24 +354,18 @@ public sealed class QuietHome : NUIApplication
   foreach(var v in scene){Window.Default.Remove(v);v.Dispose();}scene.Clear();slots.Clear();
   pageContainer=null;
   Window.Default.BackgroundColor=bg;
-  AddWindow(new ImageView{ResourceUrl=Root+(darkMode?"free-background-dark.svg":"free-background.svg"),Size2D=new Size2D(ScreenWidth,ScreenHeight)});
+  // CleanFrame look: full-bleed photo wallpaper.
+  AddWindow(new ImageView{ResourceUrl=Root+"app-icons/cf/alpine.jpg",Size2D=new Size2D(ScreenWidth,ScreenHeight),FittingMode=FittingModeType.ScaleToFill,SamplingMode=SamplingModeType.BoxThenLanczos});
+  // Gentle scrim so the clock and dock stay legible over any photo.
+  AddWindow(new View{Position2D=new Position2D(0,0),Size2D=new Size2D(ScreenWidth,SclY(300)),BackgroundColor=new Color(0,0,0,0.18f)});
+  AddWindow(new View{Position2D=new Position2D(0,SclY(620)),Size2D=new Size2D(ScreenWidth,SclY(460)),BackgroundColor=new Color(0,0,0,0.12f)});
 
+  // Page navigation now lives in the top-right icons; keep an invisible tab array so
+  // the focus bookkeeping stays valid without rendering a tab row.
   tabs=new TextLabel[3];
-  string[] nav={T("inputs"), T("apps"), T("settings")};
-  int curTabX = 54;
-  for(int i=0; i<3; i++){
-   int charCount = nav[i].Length;
-   bool isWide = false;
-   foreach(char c in nav[i]){
-    if(c >= 0x0600) { isWide = true; break; }
-   }
-   int charW = isWide ? 26 : 18;
-   int tabW = Math.Max(SclX(120), charCount * SclX(charW) + SclX(52));
-   tabs[i] = TextWindow(nav[i], curTabX, SclY(158), tabW, SclY(68), SclF(30), muted);
-   tabs[i].HorizontalAlignment = HorizontalAlignment.Center;
-   curTabX += tabW + SclX(16);
-  }
-  clock=TextWindow(GetFormattedDate(),SclX(1180),SclY(170),SclX(660),SclY(45),SclF(24),muted);clock.HorizontalAlignment=HorizontalAlignment.End;
+  for(int i=0;i<3;i++){tabs[i]=TextWindow("",-4000,-4000,SclX(10),SclY(10),SclF(2),muted);tabs[i].Opacity=0;}
+
+  clock=TextWindow(GetFormattedDate(),SclX(140),SclY(64),SclX(900),SclY(70),SclF(48),ink,"Medium");clock.HorizontalAlignment=HorizontalAlignment.Begin;
 
   pageContainer=new View{
    Size2D=new Size2D(ScreenWidth,ScreenHeight),
@@ -383,17 +377,18 @@ public sealed class QuietHome : NUIApplication
   Window.Default.Add(pageContainer);
   scene.Add(pageContainer);
 
-  string pageTitle=page==0?T("home"):page==1?T("your_apps"):T("quick_settings");
-  if(NativeCapabilities.IsLiteVariant)pageTitle+=" (Lite)";
+  string pageTitle=page==0?"":page==1?T("your_apps"):T("quick_settings");
+  if(NativeCapabilities.IsLiteVariant&&page!=0)pageTitle+=" (Lite)";
   var title=TextWindow(pageTitle,SclX(76),SclY(55),SclX(1350),SclY(100),SclF(76),ink,"Display");
 
   if(page==0){
-   // Hero/input banners removed; inputs are selected via the top-right sources dropdown.
-   Add(new ImageView{ResourceUrl=Root+(darkMode?"glass-shelf-dark.svg":"glass-shelf.svg"),Position2D=new Position2D(0,SclY(784)),Size2D=new Size2D(ScreenWidth,SclY(280))});
+   // CleanFrame glass dock: a frosted translucent mat with monochrome app tiles.
+   int matX=SclX(208),matY=SclY(676),matW=SclX(1504),matH=SclY(232);
+   Add(new View{Position2D=new Position2D(matX,matY),Size2D=new Size2D(matW,matH),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.18f),BorderlineOffset=-1f});
    Dock("YouTube","app:9Ur5IzDKqV.TizenYouTube","youtube",0);
    Dock("Netflix","app:org.tizen.netflix-app","netflix",1);
-   Dock("Prime Video","app:org.tizen.primevideo","prime",2);
-   Dock("Disney+","app:MCmYXNxgcu.DisneyPlus","disney",3);
+   Dock("Prime Video","app:org.tizen.primevideo","primevideo",2);
+   Dock("Disney+","app:MCmYXNxgcu.DisneyPlus","disneyplus",3);
    Dock("HBO Max","app:5b8c3eb16b.BeamCTVDev","hbomax",4);
    Dock("ARD","app:SrAoJxGQUf.ARD","ard",5);
   }else if(page==1){
@@ -424,11 +419,10 @@ public sealed class QuietHome : NUIApplication
   var animContainer=pageContainer;
   pageContainer=null;
 
+  // CleanFrame top-right trio: inputs dropdown / apps grid / settings.
   Toolbar(T("inputs"),"sources","hdmi",0,T("inputs"));
-  // Slot 1: Launcher Settings (Wrench icon)
-  Toolbar(T("launcher_settings"),"modal:settings","wrench",1,T("launcher_settings_desc"));
-  Toolbar(T("settings"),"app:org.tizen.menu","settings",2,T("advanced"));
-  Toolbar(darkMode?"Dark Mode":"Light Mode","toggle:theme",darkMode?"moon":"sun",3);
+  Toolbar(T("apps"),"page:1","apps",1,T("apps"));
+  Toolbar(T("settings"),"page:2","settings",2,T("settings"));
   toolbarHint=TextWindow("",SclX(1400),SclY(170),SclX(440),SclY(45),SclF(24),ink);toolbarHint.HorizontalAlignment=HorizontalAlignment.End;
   detail=TextWindow("",SclX(80),SclY(1030),SclX(1320),SclY(35),SclF(20),muted);
   notice=TextWindow("",SclX(80),SclY(1008),SclX(1760),SclY(34),SclF(22),accent);
@@ -646,24 +640,27 @@ public sealed class QuietHome : NUIApplication
 
  void Dock(string label,string action,string asset,int n)
  {
-  int dockW=SclX(253),dockH=SclY(126);
-  int x=SclX(80)+n*(dockW+SclX(48));
-  var shadow=Add(new ImageView{ResourceUrl=Root+"shadow-dock.svg",Position2D=new Position2D(x-SclX(24),SclY(842)),Size2D=new Size2D(SclX(301),SclY(190))});
-  var card=Panel(x+dockW/2,SclY(854)+dockH/2,dockW,dockH,new Color(0,0,0,0),SclX(22));card.PivotPoint=new Position(.5f,.5f,.5f);card.PositionUsesPivotPoint=true;
-  string dockSvg=Root+"free-dock-"+asset+".svg";
-  string dockPng=Root+"free-dock-"+asset+".png";
-  if(File.Exists(dockPng)){
-   card.Add(new ImageView{ResourceUrl=dockPng,Size2D=new Size2D(dockW,dockH),FittingMode=FittingModeType.ScaleToFill,SamplingMode=SamplingModeType.BoxThenLanczos});
-  }else if(File.Exists(dockSvg)){
-   card.Add(new ImageView{ResourceUrl=dockSvg,Size2D=new Size2D(dockW,dockH)});
+  int pad=SclX(16);
+  int tileW=(SclX(1504)-pad*2)/6, tileH=SclY(200);
+  int x=SclX(208)+pad+n*tileW;
+  int matCy=SclY(676)+SclY(232)/2;
+  int tileTop=matCy-tileH/2;
+  var card=Panel(x+tileW/2,tileTop+tileH/2,tileW,tileH,new Color(0,0,0,0),SclX(28));card.PivotPoint=new Position(.5f,.5f,.5f);card.PositionUsesPivotPoint=true;
+  // Frosted focus plate sits behind the tile content (shown only when focused).
+  var plate=new View{Position2D=new Position2D(SclX(5),SclY(6)),Size2D=new Size2D(tileW-SclX(10),tileH-SclY(12)),CornerRadius=new Vector4(SclX(28),SclX(28),SclX(28),SclX(28)),BackgroundColor=new Color(1,1,1,0.16f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.30f),BorderlineOffset=-1f,Opacity=0};
+  card.Add(plate);
+  string svg=Root+"app-icons/cf/"+asset+".svg";
+  if(File.Exists(svg)){
+   int ic=SclX(60);
+   var logo=new ImageView{ResourceUrl=svg,Size2D=new Size2D(ic,ic),Position2D=new Position2D(tileW/2-ic/2,SclY(44)),Color=white,Opacity=0.90f};
+   card.Add(logo);
+   var lab=Label(label,0,SclY(126),tileW,SclY(50),SclF(32),captionMuted,"Medium");lab.HorizontalAlignment=HorizontalAlignment.Center;card.Add(lab);
+   slots.Add(new Slot{Card=card,Shadow=null,FocusRing=plate,FillFocus=true,Mark=logo,Label=lab,Name=label,Action=action,Description=label,Row=0,X=x,Y=tileTop,W=tileW,H=tileH});
   }else{
-   var official=library.Find(a=>a.Id==action.Substring(action.IndexOf(':')+1));
-   if(official!=null){card.BackgroundColor=HexColor(official.Background);AddAppArtwork(card,official,dockW,dockH);}
-   else card.Add(new ImageView{ResourceUrl=dockSvg,Size2D=new Size2D(dockW,dockH)});
+   // Text-name tile: CleanFrame's own fallback for apps without a monochrome logo.
+   var lab=Label(label,SclX(8),SclY(72),tileW-SclX(16),SclY(58),SclF(37),captionMuted,"Semibold");lab.HorizontalAlignment=HorizontalAlignment.Center;card.Add(lab);
+   slots.Add(new Slot{Card=card,Shadow=null,FocusRing=plate,FillFocus=true,Mark=null,Label=lab,Name=label,Action=action,Description=label,Row=0,X=x,Y=tileTop,W=tileW,H=tileH});
   }
-  var ring=new View{Size2D=new Size2D(dockW,dockH),BackgroundColor=new Color(0,0,0,0),CornerRadius=new Vector4(SclX(22),SclX(22),SclX(22),SclX(22)),BorderlineWidth=SclX(4),BorderlineOffset=-1.0f,BorderlineColor=accent,Opacity=0};
-  card.Add(ring);
-  slots.Add(new Slot{Card=card,Shadow=shadow,FocusRing=ring,Label=null,Name=label,Action=action,Description=label,Row=0,X=x,Y=SclY(854),W=dockW,H=dockH});
  }
 
  void SettingsTile(string title,string action,string description,string icon,int col,int row)
@@ -698,14 +695,19 @@ public sealed class QuietHome : NUIApplication
 
  void Toolbar(string label,string action,string icon,int n,string description="")
  {
-  int tbSize=SclX(68);
-  int x=SclX(1508)+n*SclX(88);
-  var card=Panel(x+tbSize/2,SclY(103),tbSize,tbSize,new Color(0,0,0,0),tbSize/2);card.PivotPoint=new Position(.5f,.5f,.5f);card.PositionUsesPivotPoint=true;
-  card.Add(new ImageView{ResourceUrl=Root+(darkMode?"glass-button-dark.svg":"glass-button.svg"),Position2D=new Position2D(-SclX(16),-SclY(16)),Size2D=new Size2D(SclX(100),SclY(112))});
-  card.Add(new ImageView{ResourceUrl=Root+"symbol-"+icon+".png",Color=ink,Position2D=new Position2D(SclX(19),SclY(19)),Size2D=new Size2D(SclX(30),SclY(30))});
-  var ring=new View{Size2D=new Size2D(tbSize,tbSize),BackgroundColor=new Color(0,0,0,0),CornerRadius=new Vector4(tbSize/2,tbSize/2,tbSize/2,tbSize/2),BorderlineWidth=3,BorderlineOffset=-1.0f,BorderlineColor=accent,Opacity=0};
-  card.Add(ring);
-  slots.Add(new Slot{Card=card,FocusRing=ring,Name=label,Action=action,Description=string.IsNullOrEmpty(description)?label:description,Row=-1,X=x,Y=SclY(69),W=tbSize,H=tbSize});
+  int tbSize=SclX(64);
+  int x=SclX(1592)+n*SclX(76);
+  int y=SclY(72);
+  var card=Panel(x+tbSize/2,y+tbSize/2,tbSize,tbSize,new Color(0,0,0,0),SclX(20));card.PivotPoint=new Position(.5f,.5f,.5f);card.PositionUsesPivotPoint=true;
+  var plate=new View{Size2D=new Size2D(tbSize,tbSize),CornerRadius=new Vector4(SclX(20),SclX(20),SclX(20),SclX(20)),BackgroundColor=new Color(1,1,1,0.18f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.28f),BorderlineOffset=-1f,Opacity=0};
+  card.Add(plate);
+  int ic=SclX(36);
+  string svg=Root+"app-icons/cf/"+icon+".svg";
+  View markView;
+  if(File.Exists(svg))markView=new ImageView{ResourceUrl=svg,Size2D=new Size2D(ic,ic),Position2D=new Position2D(tbSize/2-ic/2,tbSize/2-ic/2),Color=white,Opacity=0.82f};
+  else{var l=Label(label.Length>0?label.Substring(0,1):"?",0,0,tbSize,tbSize,SclF(28),white);l.HorizontalAlignment=HorizontalAlignment.Center;markView=l;}
+  card.Add(markView);
+  slots.Add(new Slot{Card=card,FocusRing=plate,FillFocus=true,Mark=markView,Name=label,Action=action,Description=string.IsNullOrEmpty(description)?label:description,Row=-1,X=x,Y=y,W=tbSize,H=tbSize});
  }
 
  void RebuildRowCache()
@@ -737,13 +739,14 @@ public sealed class QuietHome : NUIApplication
    focusAnimation.AnimateTo(prev.Card,"Scale",new Vector3(1,1,1));
    focusAnimation.AnimateTo(prev.Card,"Position",new Position(prev.X+prev.W/2f,prev.Y+prev.H/2f,0));
    if(prev.Shadow!=null)prev.Shadow.Opacity=darkMode?0.35f:0.55f;
-   if(prev.FocusRing!=null){prev.FocusRing.Opacity=0;prev.FocusRing.BorderlineColor=accent;prev.FocusRing.BorderlineWidth=4;}
+   if(prev.FocusRing!=null){prev.FocusRing.Opacity=0;if(!prev.FillFocus){prev.FocusRing.BorderlineColor=accent;prev.FocusRing.BorderlineWidth=4;}}
+   if(prev.Mark!=null)prev.Mark.Opacity=prev.Row==0?0.90f:0.82f;
    if(prev.Label!=null&&page!=2)prev.Label.TextColor=captionMuted;
    if(prev.Desc!=null&&page!=2)prev.Desc.TextColor=descMuted;
   }
   if(curFocused >= 0 && curFocused < slots.Count){
    var cur = slots[curFocused];
-   float scale=page==1&&cur.Row>=0?(reordering?1.10f:1.055f):page==2&&cur.Row>=0?1.035f:cur.Row==0?1.05f:cur.Row==1?1.20f:1.10f;
+   float scale=cur.FillFocus?1.0f:page==1&&cur.Row>=0?(reordering?1.10f:1.055f):page==2&&cur.Row>=0?1.035f:cur.Row==0?1.05f:cur.Row==1?1.20f:1.10f;
    var pos=new Position(cur.X+cur.W/2f,cur.Y+cur.H/2f-((cur.Row==0||page==1&&cur.Row>=0)?5:0),0);
    if(animate){
     focusAnimation.AnimateTo(cur.Card,"Scale",new Vector3(scale,scale,1));
@@ -754,10 +757,14 @@ public sealed class QuietHome : NUIApplication
    if(cur.Shadow!=null)cur.Shadow.Opacity=1;
    if(cur.FocusRing!=null){
     cur.FocusRing.Opacity=1;
-    cur.FocusRing.BorderlineColor=reordering?reorderColor:accent;
-    cur.FocusRing.BorderlineWidth=reordering?SclX(6):SclX(4);
-    cur.FocusRing.RaiseToTop();
+    if(cur.FillFocus){cur.FocusRing.LowerToBottom();}
+    else{
+     cur.FocusRing.BorderlineColor=reordering?reorderColor:accent;
+     cur.FocusRing.BorderlineWidth=reordering?SclX(6):SclX(4);
+     cur.FocusRing.RaiseToTop();
+    }
    }
+   if(cur.Mark!=null)cur.Mark.Opacity=1f;
    if(cur.Label!=null&&page!=2)cur.Label.TextColor=ink;
    if(cur.Desc!=null&&page!=2)cur.Desc.TextColor=ink;
    cur.Card.RaiseToTop();
@@ -769,7 +776,8 @@ public sealed class QuietHome : NUIApplication
     s.Card.Scale=new Vector3(1,1,1);
     s.Card.Position=new Position(s.X+s.W/2f,s.Y+s.H/2f,0);
     if(s.Shadow!=null)s.Shadow.Opacity=darkMode?0.35f:0.55f;
-    if(s.FocusRing!=null){s.FocusRing.Opacity=0;s.FocusRing.BorderlineColor=accent;s.FocusRing.BorderlineWidth=4;}
+    if(s.FocusRing!=null){s.FocusRing.Opacity=0;if(!s.FillFocus){s.FocusRing.BorderlineColor=accent;s.FocusRing.BorderlineWidth=4;}}
+    if(s.Mark!=null)s.Mark.Opacity=s.Row==0?0.90f:0.82f;
     if(s.Label!=null&&page!=2)s.Label.TextColor=captionMuted;
     if(s.Desc!=null&&page!=2)s.Desc.TextColor=descMuted;
    }
@@ -850,31 +858,24 @@ public sealed class QuietHome : NUIApplication
    if(editing!=""){if(k=="Left"||k=="Right"){int d=k=="Left"?-1:1;if(editing=="volume")ChangeVolume(d);else ChangeBrightness(d);}else if(k=="Return"||k=="KP_Enter"||k=="XF86Back"||k=="Back"||k=="Escape"){editing="";UpdateFocus();}return;}
    if(k=="Up"){
     if(area==2){var r0=Row(0);var r1=Row(1);int col=r1.IndexOf(selected);area=1;selected=r0.Count>0?(page==2?r0[Math.Max(0,Math.Min(col>=0?col:0,r0.Count-1))]:r0[0]):0;}
-    else if(area==1){area=0;}
-    else if(area==0){area=3;var r=Row(-1);selected=r.Count>0?r[Math.Min(page,r.Count-1)]:0;}
+    else if(area==1){var r=Row(-1);if(r.Count>0){area=3;selected=r[Math.Min(page<1?1:page,r.Count-1)];}}
     UpdateFocus();
    }
    else if(k=="Down"){
-    if(area==3){area=0;}
-    else if(area==0){area=1;selected=Row(0).Count>0?Row(0)[0]:0;}
-    else if(area==1){var r0=Row(0);var r1=Row(1);if(r1.Count>0){int col=r0.IndexOf(selected);area=2;selected=(page==2?r1[Math.Max(0,Math.Min(col>=0?col:0,r1.Count-1))]:r1[0]);}UpdateFocus();}
+    if(area==3){area=1;selected=Row(0).Count>0?Row(0)[0]:0;}
+    else if(area==1){var r0=Row(0);var r1=Row(1);if(r1.Count>0){int col=r0.IndexOf(selected);area=2;selected=(page==2?r1[Math.Max(0,Math.Min(col>=0?col:0,r1.Count-1))]:r1[0]);}}
     UpdateFocus();
    }
    else if(k=="Left"||k=="Right"){
     int d=k=="Left"?-1:1;
-    if(area==0){
-     int next=page+d;
-     if(next<0||next>2){area=3;var r=Row(-1);selected=r[next<0?r.Count-1:0];UpdateFocus();}
-     else{page=next;selected=0;PlayTick();BuildPage(true);}
-    }
-    else if(area==3){
+    if(area==3){
      var r=Row(-1);int n=r.IndexOf(selected)+d;
-     if(n<0||n>=r.Count){area=0;page=n<0?2:0;selected=0;PlayTick();BuildPage(true);}
-     else{selected=r[n];UpdateFocus();}
+     if(n>=0&&n<r.Count)selected=r[n];
+     UpdateFocus();
     }
     else{var r=Row(area-1);if(r.Count>0){int n=r.IndexOf(selected);selected=r[(n+d+r.Count)%r.Count];}UpdateFocus();}
    }
-   else if(k=="Return"||k=="KP_Enter"){if(area==0){area=1;selected=0;UpdateFocus();}else Activate();}
+   else if(k=="Return"||k=="KP_Enter"){Activate();}
    else if(k=="XF86Back"||k=="Back"||k=="Escape"||k=="XF86Exit"){if(page!=0){page=0;selected=0;area=1;PlayTick();BuildPage(true);}}
   }catch(Exception ex){DebugLog.Error("Key", "OnKey error for " + k, ex);ShowError(ex.Message);}
  }
