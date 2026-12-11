@@ -10,7 +10,12 @@ using Tizen.Applications;
 
 public sealed class QuietHome : NUIApplication
 {
- static readonly string Root=System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"..","res","quiet-home"))+"/";
+ static readonly string Root=ResolveRoot();
+ static string ResolveRoot(){
+  const string opt="/opt/usr/share/quiet-tizen/quiet-home/";
+  try{ if(System.IO.Directory.Exists(opt)) return opt; }catch{}
+  return System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"..","res","quiet-home"))+"/";
+ }
  const string StateFile="/tmp/quiet-home-state.txt";
  const string ConfigPath="/opt/usr/home/owner/data/quiet-home-config.json";
  const string AppsDataPath="/opt/usr/home/owner/data/quiet-home-apps.json";
@@ -46,7 +51,7 @@ public sealed class QuietHome : NUIApplication
  Animation pageAnimation;
  bool fontLoaded;
  Tizen.NUI.Timer clockTimer;
- int page, selected, area=1, lastSource=13;
+ int page, selected, area=1, lastSource=15;
  string editing="";
  long buildMilliseconds;
  int currentVolume, currentMute;
@@ -63,10 +68,10 @@ public sealed class QuietHome : NUIApplication
  static readonly string[] LanguageCodes = Localization.LanguageCodes;
  static readonly string[] LanguageNames = Localization.LanguageNames;
  string CurrentLangCode => (currentLang >= 0 && currentLang < LanguageCodes.Length) ? LanguageCodes[currentLang] : "es";
- int currentLang = 0;
+ int currentLang = 1;
 
- string[] hdmiNames = new[] { "PlayStation 4 / PC", "Nintendo Switch", "HDMI 3" };
- string[] hdmiDescs = new[] { "Console or PC · HDMI 1", "Game console · HDMI 2", "External device · HDMI 3" };
+ string[] hdmiNames = new[] { "HDMI 1", "HDMI 2", "HDMI 3" };
+ string[] hdmiDescs = new[] { "HDMI 1 input", "HDMI 2 input", "HDMI 3 input" };
 
  static readonly (string name, string presetKey, string heroAsset)[] HdmiPresets = new[] {
   ("PlayStation 4 / PC", "preset_console_pc", "feature-ps4.png"),
@@ -79,7 +84,7 @@ public sealed class QuietHome : NUIApplication
   ("Cable TV / Box", "preset_tv_box", "feature-tvbox.svg"),
   ("HDMI Device", "preset_device", "feature-hdmi-hero.svg")
  };
- int[] hdmiPresetIndex = new[] { 0, 2, 8 };
+ int[] hdmiPresetIndex = new[] { 8, 8, 5 };
 
  string GetHeroAsset(int index)
  {
@@ -107,6 +112,9 @@ public sealed class QuietHome : NUIApplication
  // Launcher Settings Modal state
  View modalOverlay;
  int modalRow = 0;
+ View sourceOverlay;
+ int sourceRow;
+ View[] sourceRowViews = new View[0];
  TextLabel[] modalRowLabels;
  TextLabel[] modalRowValues;
  View[] modalRowViews;
@@ -241,6 +249,11 @@ public sealed class QuietHome : NUIApplication
  {
   base.OnAppControlReceived(e);
   try{
+   // A launch request can arrive while QH is resident behind a foreground app
+   // (e.g. the Home key pressed inside Netflix). OnResume is not guaranteed to
+   // fire in that path, so explicitly bring our window to the front here —
+   // otherwise the launch splash hangs with QH stuck behind the other app.
+   try{ Window.Default.Activate(); Window.Default.Raise(); }catch{}
    string requested=null;
    if(e!=null&&e.ReceivedAppControl!=null&&e.ReceivedAppControl.ExtraData!=null){
     e.ReceivedAppControl.ExtraData.TryGet("quiet_page",out requested);
@@ -309,7 +322,7 @@ public sealed class QuietHome : NUIApplication
  }
 
  void RefreshSource(){try{int n;if(NativeCapabilities.GetVconfInt("memory/system/source_type",out n)&&n>=13&&n<=16)lastSource=n;}catch(Exception ex){DebugLog.Warn("Source", "RefreshSource failed", ex);}}
- int SourceIndex(){return lastSource==14?1:lastSource==15?2:0;}
+ int SourceIndex(){return lastSource==13?1:lastSource==14?2:0;}
 
  int ScreenWidth => (Window.Default.WindowSize.Width > 0) ? Window.Default.WindowSize.Width : 1920;
  int ScreenHeight => (Window.Default.WindowSize.Height > 0) ? Window.Default.WindowSize.Height : 1080;
@@ -342,7 +355,7 @@ public sealed class QuietHome : NUIApplication
   pageContainer=null;
   Window.Default.BackgroundColor=bg;
   AddWindow(new ImageView{ResourceUrl=Root+(darkMode?"free-background-dark.svg":"free-background.svg"),Size2D=new Size2D(ScreenWidth,ScreenHeight)});
-  
+
   tabs=new TextLabel[3];
   string[] nav={T("inputs"), T("apps"), T("settings")};
   int curTabX = 54;
@@ -375,20 +388,14 @@ public sealed class QuietHome : NUIApplication
   var title=TextWindow(pageTitle,SclX(76),SclY(55),SclX(1350),SclY(100),SclF(76),ink,"Display");
 
   if(page==0){
-   string heroAsset=GetHeroAsset(0);
-   var hero=Feature(hdmiNames[0],"hdmi:13",GetHdmiDesc(0),heroAsset,SclX(80),SclY(262),SclX(1040),SclY(442),"hero");
-   hero.Card.Add(Label(hdmiNames[0].ToUpperInvariant(),SclX(44),SclY(52),SclX(550),SclY(40),SclF(24),new Color(.86f,.91f,1,1),"Semibold"));
-   hero.Card.Add(Label(T("lets_play"),SclX(40),SclY(124),SclX(560),SclY(100),SclF(72),white,"Display"));
-   hero.Card.Add(Label($"{T("switch_to")} HDMI 1",SclX(46),SclY(246),SclX(440),SclY(48),SclF(30),new Color(.88f,.93f,1,1)));
-   Feature(hdmiNames[1],"hdmi:14",GetHdmiDesc(1),"feature-switch.png",SclX(1160),SclY(262),SclX(320),SclY(442),"portrait");
-   Feature(hdmiNames[2],"hdmi:15",GetHdmiDesc(2),"feature-hdmi.svg",SclX(1520),SclY(262),SclX(320),SclY(442),"portrait");
+   // Hero/input banners removed; inputs are selected via the top-right sources dropdown.
    Add(new ImageView{ResourceUrl=Root+(darkMode?"glass-shelf-dark.svg":"glass-shelf.svg"),Position2D=new Position2D(0,SclY(784)),Size2D=new Size2D(ScreenWidth,SclY(280))});
-   Dock("Netflix","app:org.tizen.netflix-app","netflix",0);
-   Dock("YouTube","app:9Ur5IzDKqV.TizenYouTube","youtube",1);
-   Dock("Crunchyroll","app:OGLLvqej7u.CrunchyrollWebApp","crunchyroll",2);
-   Dock("HBO Max","app:5b8c3eb16b.BeamCTVDev","hbomax",3);
-   Dock("Disney+","app:MCmYXNxgcu.DisneyPlus","disney",4);
-   Dock("Apple Music","app:org.tizen.apple.apple-music","apple-music",5);
+   Dock("YouTube","app:9Ur5IzDKqV.TizenYouTube","youtube",0);
+   Dock("Netflix","app:org.tizen.netflix-app","netflix",1);
+   Dock("Prime Video","app:org.tizen.primevideo","prime",2);
+   Dock("Disney+","app:MCmYXNxgcu.DisneyPlus","disney",3);
+   Dock("HBO Max","app:5b8c3eb16b.BeamCTVDev","hbomax",4);
+   Dock("ARD","app:SrAoJxGQUf.ARD","ard",5);
   }else if(page==1){
    BuildLibrary();
   }else{
@@ -417,7 +424,7 @@ public sealed class QuietHome : NUIApplication
   var animContainer=pageContainer;
   pageContainer=null;
 
-  Toolbar("Wi-Fi","network","wifi",0,"Wi-Fi · Connection setup");
+  Toolbar(T("inputs"),"sources","hdmi",0,T("inputs"));
   // Slot 1: Launcher Settings (Wrench icon)
   Toolbar(T("launcher_settings"),"modal:settings","wrench",1,T("launcher_settings_desc"));
   Toolbar(T("settings"),"app:org.tizen.menu","settings",2,T("advanced"));
@@ -465,7 +472,7 @@ public sealed class QuietHome : NUIApplication
    AddAppArtwork(card,app,w,h);
    var ring=new View{Size2D=new Size2D(w,h),BackgroundColor=new Color(0,0,0,0),CornerRadius=new Vector4(SclX(24),SclX(24),SclX(24),SclX(24)),BorderlineWidth=SclX(4),BorderlineOffset=-1.0f,BorderlineColor=accent,Opacity=0};
    card.Add(ring);
-   slots.Add(new Slot{Card=card,Shadow=shadow,FocusRing=ring,Label=null,Name=app.Name,Action="app:"+app.Id,Description=app.Description,Row=i/5,X=x,Y=y,W=w,H=h});
+   slots.Add(new Slot{Card=card,Shadow=shadow,FocusRing=ring,Label=null,Name=app.Name,Action="app:"+app.Id,Description=app.Name,Row=i/5,X=x,Y=y,W=w,H=h});
   }
   Text(library.FindAll(a=>!a.Utility).Count+" apps",SclX(80),SclY(218),SclX(500),SclY(30),SclF(21),muted);
   
@@ -512,9 +519,15 @@ public sealed class QuietHome : NUIApplication
  void AddAppArtwork(View card,LibraryApp app,int w,int h)
  {
   if(!app.Utility){
-   var cached=GetArtwork(app,w,h);
-   if(cached.Image.LoadingStatus!=ImageView.LoadingStatusType.Ready)pageArtworkCold++;
-   cached.Parent.Remove(cached.Image);card.Add(cached.Image);cached.Parent=card;
+   // Render exactly like the (working) dock tiles: bare ImageView for SVG, and
+   // ScaleToFill for PNG. Missing asset files leave the card's background colour.
+   string ap=Root+app.Asset;
+   if(File.Exists(ap)){
+    if(app.Asset.EndsWith(".png"))
+     card.Add(new ImageView{ResourceUrl=ap,Size2D=new Size2D(w,h),FittingMode=FittingModeType.ScaleToFill,SamplingMode=SamplingModeType.BoxThenLanczos});
+    else
+     card.Add(new ImageView{ResourceUrl=ap,Size2D=new Size2D(w,h)});
+   }
   }
   if(app.Utility){
    card.Add(new View{Position2D=new Position2D(w/2-SclX(28),h/2-SclY(2)),Size2D=new Size2D(SclX(56),SclY(4)),BackgroundColor=ink});
@@ -650,7 +663,7 @@ public sealed class QuietHome : NUIApplication
   }
   var ring=new View{Size2D=new Size2D(dockW,dockH),BackgroundColor=new Color(0,0,0,0),CornerRadius=new Vector4(SclX(22),SclX(22),SclX(22),SclX(22)),BorderlineWidth=SclX(4),BorderlineOffset=-1.0f,BorderlineColor=accent,Opacity=0};
   card.Add(ring);
-  slots.Add(new Slot{Card=card,Shadow=shadow,FocusRing=ring,Label=null,Name=label,Action=action,Description=label,Row=1,X=x,Y=SclY(854),W=dockW,H=dockH});
+  slots.Add(new Slot{Card=card,Shadow=shadow,FocusRing=ring,Label=null,Name=label,Action=action,Description=label,Row=0,X=x,Y=SclY(854),W=dockW,H=dockH});
  }
 
  void SettingsTile(string title,string action,string description,string icon,int col,int row)
@@ -678,7 +691,7 @@ public sealed class QuietHome : NUIApplication
   if(action=="volume")return currentVolume<0?T("unavailable"):currentVolume+"%";
   if(action=="brightness")return CanEdit("brightness")?SettingValue("brightness"):T("unavailable");
   if(action=="game-mode")return CanEdit("game-mode")?(SettingValue("game-mode")=="1"?T("on"):T("off")):T("unavailable");
-  if(action=="sleeptimer")return CanEdit("sleeptimer")?(SettingValue("sleeptimer")=="0"?T("off"):SettingValue("sleeptimer")+" min"):T("unavailable");
+  if(action=="sleeptimer")return CanEdit("sleeptimer")?(SettingValue("sleeptimer")=="0"?T("off"):SettingName("sleeptimer")):T("unavailable");
   if(action=="mute")return currentMute<0?T("unavailable"):currentMute==1?T("muted"):T("sound_on");
   return "";
  }
@@ -815,6 +828,11 @@ public sealed class QuietHome : NUIApplication
    return;
   }
 
+  if(sourceOverlay!=null){
+   if(state==Key.StateType.Down)HandleSourceKey(k);
+   return;
+  }
+
   if(state==Key.StateType.Up){
    HandleKeyUp(k);
    return;
@@ -857,7 +875,7 @@ public sealed class QuietHome : NUIApplication
     else{var r=Row(area-1);if(r.Count>0){int n=r.IndexOf(selected);selected=r[(n+d+r.Count)%r.Count];}UpdateFocus();}
    }
    else if(k=="Return"||k=="KP_Enter"){if(area==0){area=1;selected=0;UpdateFocus();}else Activate();}
-   else if(k=="XF86Back"||k=="Back"||k=="Escape"||k=="XF86Exit")SelectSource(lastSource);
+   else if(k=="XF86Back"||k=="Back"||k=="Escape"||k=="XF86Exit"){if(page!=0){page=0;selected=0;area=1;PlayTick();BuildPage(true);}}
   }catch(Exception ex){DebugLog.Error("Key", "OnKey error for " + k, ex);ShowError(ex.Message);}
  }
 
@@ -996,6 +1014,10 @@ public sealed class QuietHome : NUIApplication
    OpenLauncherSettings();
    return;
   }
+  if(a=="sources"){
+   OpenSourcePicker();
+   return;
+  }
   if(a=="toggle:theme"){
    darkMode=!darkMode;
    SaveConfig();
@@ -1012,6 +1034,46 @@ public sealed class QuietHome : NUIApplication
   if(a=="game-mode"){RefreshSettings();SetSetting(a,SettingValue(a)=="1"?"0":"1");return;}
   if(a=="sleeptimer"){RefreshSettings();int n;if(int.TryParse(SettingValue(a),out n))SetSetting(a,((n+1)%5).ToString());return;}
   if(a=="mute"){int n;bool ok=false;if(NativeCapabilities.GetMasterMute(out n)){ok=NativeCapabilities.SetMasterMute(n==1?0:1);}if(!ok)ShowError("Use the remote's mute button.");RefreshSettings();UpdateFocus();WriteState("mute_changed");}
+ }
+
+ void OpenSourcePicker()
+ {
+  if(sourceOverlay!=null)return;
+  sourceRow=SourceIndex();
+  sourceOverlay=new View{Position2D=new Position2D(0,0),Size2D=new Size2D(ScreenWidth,ScreenHeight),BackgroundColor=new Color(0,0,0,0.45f)};
+  string[] labels={"HDMI 1","HDMI 2","HDMI 3","S Home"};
+  int bw=SclX(190),bh=SclY(60)*labels.Length+SclY(24),bx=SclX(1492),by=SclY(150);
+  var box=new View{Position2D=new Position2D(bx,by),Size2D=new Size2D(bw,bh),CornerRadius=new Vector4(SclX(20),SclX(20),SclX(20),SclX(20)),BackgroundColor=darkMode?new Color(0.12f,0.15f,0.22f,0.98f):new Color(0.96f,0.96f,0.98f,0.98f)};
+  sourceOverlay.Add(box);
+  sourceRowViews=new View[labels.Length];
+  for(int i=0;i<labels.Length;i++){
+   var row=new View{Position2D=new Position2D(SclX(12),SclY(12)+i*SclY(60)),Size2D=new Size2D(bw-SclX(24),SclY(54)),CornerRadius=new Vector4(SclX(14),SclX(14),SclX(14),SclX(14))};
+   row.Add(new TextLabel{Text=labels[i],Position2D=new Position2D(SclX(18),SclY(9)),Size2D=new Size2D(bw-SclX(48),SclY(38)),PixelSize=SclF(30),FontFamily="Quiet Inter Medium",TextColor=ink});
+   box.Add(row);sourceRowViews[i]=row;
+  }
+  UpdateSourceHighlights();
+  Window.Default.Add(sourceOverlay);
+ }
+
+ void UpdateSourceHighlights()
+ {
+  for(int i=0;i<sourceRowViews.Length;i++)
+   sourceRowViews[i].BackgroundColor=i==sourceRow?(darkMode?new Color(1,1,1,0.14f):new Color(0,0,0,0.08f)):new Color(0,0,0,0);
+ }
+
+ void CloseSourcePicker()
+ {
+  if(sourceOverlay!=null){Window.Default.Remove(sourceOverlay);sourceOverlay.Dispose();sourceOverlay=null;sourceRowViews=new View[0];}
+  UpdateFocus();
+ }
+
+ void HandleSourceKey(string k)
+ {
+  PlayTick();
+  if(k=="XF86Back"||k=="Back"||k=="Escape"){CloseSourcePicker();return;}
+  if(k=="Up"){sourceRow=(sourceRow-1+sourceRowViews.Length)%sourceRowViews.Length;UpdateSourceHighlights();return;}
+  if(k=="Down"){sourceRow=(sourceRow+1)%sourceRowViews.Length;UpdateSourceHighlights();return;}
+  if(k=="Return"||k=="KP_Enter"){int row=sourceRow;CloseSourcePicker();if(row<3)SelectSource(13+row);else Launch("com.samsung.tv.csfs");return;}
  }
 
  void OpenLauncherSettings()
@@ -1063,7 +1125,7 @@ public sealed class QuietHome : NUIApplication
    T("language"),
    T("sound"),
    T("animations"),
-   "Registro de Depuracion (Debug Log)",
+   "Debug Log",
    T("save_close")
   };
 
@@ -1126,7 +1188,7 @@ public sealed class QuietHome : NUIApplication
    return $"◀  {(animationsEnabled ? T("sound_on") : T("sound_off"))}  ▶";
   }
   if(row==6){
-   return "Ver / Volcar ▶";
+   return "View / Dump ▶";
   }
   if(row==7){
    return "OK";
@@ -1311,7 +1373,7 @@ public sealed class QuietHome : NUIApplication
   debugOverlay.Add(box);
 
   box.Add(new TextLabel {
-   Text = $"Registro de Depuracion (Debug Log) - {DebugLog.ErrorCount} errores, {DebugLog.WarnCount} avisos",
+   Text = $"Debug Log - {DebugLog.ErrorCount} errors, {DebugLog.WarnCount} warnings",
    Position2D = new Position2D(SclX(40), SclY(24)),
    Size2D = new Size2D(SclX(1480), SclY(45)),
    PixelSize = SclF(30),
@@ -1320,7 +1382,7 @@ public sealed class QuietHome : NUIApplication
   });
 
   box.Add(new TextLabel {
-   Text = "Atras (Back) o Aceptar para cerrar * Volcado guardado en /tmp/quiet-home-debuglog.txt",
+   Text = "Back or Select to close · Dump saved to /tmp/quiet-home-debuglog.txt",
    Position2D = new Position2D(SclX(40), SclY(72)),
    Size2D = new Size2D(SclX(1480), SclY(30)),
    PixelSize = SclF(18),

@@ -19,6 +19,10 @@ public static class Probe {
  [DllImport("libfeedback.so.0")] static extern int feedback_is_supported_pattern(int type, int pattern);
  [DllImport("libfeedback.so.0")] static extern int feedback_deinitialize();
  [DllImport("libcapi-media-wav-player.so.0")] static extern int wav_player_play_simple(string path, int sound_type);
+ [DllImport("libsettings-api.so")] static extern bool CSharpGetItemValue(string id, out string name, out string value);
+ [DllImport("libsettings-api.so")] static extern bool CSharpGetItemMinMaxStepValue(string id, out double min, out double max, out double step);
+ [DllImport("libsettings-api.so")] static extern bool CSharpGetItemEnable(string id, out bool enabled);
+ [DllImport("libsettings-api.so")] static extern bool CSharpSetItemValue(string id, string value);
 
  [DllImport("libcapi-appfw-app-control.so.0")] static extern int app_control_create(out IntPtr app_control);
  [DllImport("libcapi-appfw-app-control.so.0")] static extern int app_control_destroy(IntPtr app_control);
@@ -51,6 +55,36 @@ public static class Probe {
 
  public static int Main(string[] args) {
   try {
+   if(args.Length >= 1 && args[0] == "settings") {
+    foreach(var id in new[]{"sleeptimer","brightness","game-mode"}) {
+     try {
+      bool okv = CSharpGetItemValue(id, out var nm, out var val);
+      bool oke = CSharpGetItemEnable(id, out var en);
+      bool okm = CSharpGetItemMinMaxStepValue(id, out var mn, out var mx, out var st);
+      Console.WriteLine($"SETTING id={id} ok={okv} name='{nm}' value='{val}' enabled={(oke?en.ToString():"?")} min={(okm?mn.ToString():"?")} max={(okm?mx.ToString():"?")} step={(okm?st.ToString():"?")}");
+     } catch(Exception ex) { Console.WriteLine($"SETTING id={id} ERROR {ex.Message}"); }
+    }
+    return 0;
+   }
+   if(args.Length >= 1 && args[0] == "sleepmap") {
+    CSharpGetItemValue("sleeptimer", out var onm, out var orig);
+    Console.WriteLine($"SLEEPMAP original value='{orig}' name='{onm}'");
+    for(int v = 0; v <= 6; v++) {
+     bool oks = CSharpSetItemValue("sleeptimer", v.ToString());
+     CSharpGetItemValue("sleeptimer", out var nm, out var val);
+     Console.WriteLine($"SLEEPMAP set={v} ok={oks} -> value='{val}' name='{nm}'");
+    }
+    CSharpSetItemValue("sleeptimer", string.IsNullOrEmpty(orig) ? "0" : orig);
+    CSharpGetItemValue("sleeptimer", out var rnm, out var rval);
+    Console.WriteLine($"SLEEPMAP restored value='{rval}' name='{rnm}'");
+    return 0;
+   }
+   if(args.Length >= 3 && args[0] == "set") {
+    bool ok = CSharpSetItemValue(args[1], args[2]);
+    CSharpGetItemValue(args[1], out var snm, out var sval);
+    Console.WriteLine($"SET id={args[1]} requested={args[2]} ok={ok} -> value='{sval}' name='{snm}'");
+    return 0;
+   }
    if(args.Length >= 2 && args[0] == "test-mmf") {
     string path = args[1];
     int vol = args.Length >= 3 ? int.Parse(args[2]) : 0;

@@ -19,10 +19,12 @@ def create_manifest(variant: str) -> str:
     <ui-application appid="{pkg_id}" exec="CinemaGraphApp.dll" multiple="false" nodisplay="false" taskmanage="true" type="dotnet" launch_mode="single">
         <label>{label}</label>
         <icon>CinemaGraphApp.png</icon>
+        <metadata key="http://tizen.org/metadata/prefer_dotnet_aot" value="true"/>
     </ui-application>
     <privileges>
         <privilege>http://tizen.org/privilege/network.get</privilege>
         <privilege>http://tizen.org/privilege/internet</privilege>
+        <privilege>http://tizen.org/privilege/appmanager.launch</privilege>
     </privileges>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920">true</feature>
 </manifest>
@@ -90,7 +92,7 @@ def main():
     parser.add_argument("--dotnet", default=default_dotnet, help="Path or command for dotnet executable (default: from PATH or DOTNET env)")
     default_framework = os.environ.get("TIZEN_FRAMEWORK") or os.environ.get("TV_FRAMEWORK_DIR") or (ROOT / ".local/tv-framework")
     parser.add_argument("--framework", type=Path, default=Path(default_framework), help="Path to Tizen reference assemblies directory")
-    parser.add_argument("--container", default="CinemaGraphApp", choices=["CinemaGraphApp", "BixbyPromotion"])
+    parser.add_argument("--container", default="CinemaGraphApp", choices=["CinemaGraphApp", "BixbyPromotion", "DemoPlayer", "SelfDiagnosis"])
     parser.add_argument("--variant", default="full", choices=["full", "lite"], help="Build standard full variant or unprivileged lite variant")
     parser.add_argument("--no-tpk", action="store_true", help="Skip packaging the unsigned TPK archive")
     parser.add_argument("--output-tpk", type=Path, default=None, help="Custom output path for the unsigned TPK archive")
