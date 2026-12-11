@@ -1,0 +1,91 @@
+{
+  "profile_version": 1,
+  "model": "GU43CU6979UXZG",
+  "firmware": "T-KSU2ECDEUC-0090-2",
+  "build_id": "T-KSU2ECDEUC-0090-REL-202605141703",
+  "os": "Tizen 9.0",
+  "arch": "armv7l",
+  "runtime": "6.0",
+  "registry": "/opt/dbspace/.pkgmgr_parser.db",
+  "provenance": "app_ids verified present in package_app_info on the owner's GU43CU6979UXZG (IP-addressed, rooted read-only snapshot, 2026-12-11). Candidate set seeded from the QN55Q7FAAPXPA / UN75U8000FFXZA profiles, then filtered to rows that actually exist on this TV (e.g. context dropped 6 AICompanion/ai-discovery ids absent here). Not a traffic audit; see docs/08-privacy.md.",
+  "groups": {
+    "advertising": {
+      "description": "ACR / screen-content fingerprinting, viewing-analysis, Samsung analytics, PISA/ad-agent, targeted-ad and the promotion app. Verified present on GU43CU6979UXZG. Package names identify purpose; this is NOT a decrypted-traffic audit. Excludes com.samsung.tv.bixby-promotion (repurposable launcher host).",
+      "app_ids": [
+        "com.samsung.tizen.samsung-analytics",
+        "com.samsung.tv.acr",
+        "com.samsung.tv.adagent-service",
+        "com.samsung.tv.canalysis-service",
+        "com.samsung.tv.contents-recognition-dbmgr",
+        "com.samsung.tv.pisa-service",
+        "com.samsung.tv.targeted-ad-service",
+        "org.tizen.pisa-control-service",
+        "yL49PNFmjW.PromotionApp",
+        "yL49PNFmjW.service"
+      ]
+    },
+    "voice": {
+      "description": "Bixby and Alexa clients, wake-word engines, on-device voice, voice UI/onboarding and utterance recommenders. Verified present. Disabling these stops voice control.",
+      "app_ids": [
+        "com.samsung.tv.alexa-client",
+        "com.samsung.tv.alexa-fullscreen-app",
+        "com.samsung.tv.bixby-context-client",
+        "com.samsung.tv.bixby-prov",
+        "com.samsung.tv.bixbycapsuleviewer",
+        "com.samsung.tv.mybixby",
+        "com.samsung.tv.ondevice-voice",
+        "com.samsung.tv.utterance-recommender-app",
+        "com.samsung.tv.utterance-recommender-core",
+        "com.samsung.tv.voice-instant-app",
+        "com.samsung.tv.voiceassistant-music",
+        "com.samsung.tv.wakeup-engine-alexa",
+        "com.samsung.tv.wakeup-engine-bixby",
+        "org.tizen.voice-app",
+        "org.tizen.voice-app-service",
+        "org.tizen.voice-client",
+        "org.tizen.voice-onboarding"
+      ]
+    },
+    "context": {
+      "description": "Context-aware agents, the content-grab helper and the visual-intelligence (vif) service. Verified present on CU6979 (the U8000F AICompanion/ai-discovery apps are NOT installed here, so they are omitted).",
+      "app_ids": [
+        "com.samsung.tv.context-aware-agent",
+        "com.samsung.tv.context-aware-agent-toast-view",
+        "com.samsung.tv.context-aware-grab-control",
+        "com.samsung.tv.context-aware-server-requester",
+        "com.samsung.tv.context-aware-service",
+        "com.samsung.tv.vif",
+        "content-grab-service"
+      ]
+    },
+    "smart-extras": {
+      "description": "SmartThings client + Find, Gaming Hub daemons, Samsung Health services, ambient sound, AOV dashboard and the ad player. Verified present. These are optional features, not malware \u2014 disable only if unwanted.",
+      "app_ids": [
+        "com.samsung.tizen.smartthings-client",
+        "com.samsung.tv.adplayer",
+        "com.samsung.tv.ambient-sound",
+        "com.samsung.tv.aov-dashboard",
+        "com.samsung.tv.ghdaemon",
+        "com.samsung.tv.ghservice",
+        "com.samsung.tv.health-mde-service",
+        "com.samsung.tv.health-mde-service-view",
+        "com.samsung.tv.smartthingsfind-daemon",
+        "com.samsung.tv.smartthingsfind-ondemand",
+        "samsunghealth-service-tv"
+      ]
+    },
+    "light-shell": {
+      "description": "Native home sidebar and the built-in web browser. Verified present. Requires a working Quiet Home + settings bridge first. Does NOT touch org.tizen.menu (advanced settings).",
+      "app_ids": [
+        "com.samsung.tv.home.sidebar",
+        "org.tizen.browser"
+      ]
+    },
+    "tv-plus": {
+      "description": "Samsung TV Plus standalone. Verified present. TV Plus becomes unavailable until restored.",
+      "app_ids": [
+        "HEPsqFNie0.tvplusstandalone"
+      ]
+    }
+  }
+}
