@@ -170,12 +170,12 @@ public sealed class QuietHome : NUIApplication
   Window.Default.BackgroundColor=bg;
   Window.Default.Title="Opt-quiet-tizen";Window.Default.KeyEvent+=OnKey;
   PreloadArtwork();
-  RefreshSource();selected=SourceIndex();BuildPage();
 #if !UNPRIVILEGED_LITE
   try{ weather=new WeatherService(); weather.Configure(Root); weather.Start(); }
   catch(Exception ex){ DebugLog.Warn("Weather","init failed",ex); }
 #endif
-  clockTimer=new Tizen.NUI.Timer(30000);
+  RefreshSource();selected=SourceIndex();BuildPage();
+  clockTimer=new Tizen.NUI.Timer(5000);
   clockTimer.Tick+=(s,e)=>{
    if(clock!=null)clock.Text=GetFormattedDate();
 #if !UNPRIVILEGED_LITE

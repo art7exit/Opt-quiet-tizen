@@ -127,7 +127,8 @@ sealed class WeatherService
    lock(gate){ due = latest==null || (NowMs()-lastAttemptMs)>=RefreshDelayMs; }
    if(due){
     lock(gate){ lastAttemptMs=NowMs(); }
-    try{ await RefreshOnce(token); }catch{ /* keep last snapshot until it expires */ }
+    try{ await RefreshOnce(token); }
+    catch(Exception ex){ DebugLog.Warn("Weather","refresh failed",ex); /* keep last snapshot until it expires */ }
    }
    try{ await Task.Delay(TimeSpan.FromSeconds(60), token); }
    catch{ break; }
