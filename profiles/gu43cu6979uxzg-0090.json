@@ -64,10 +64,15 @@
       ]
     },
     "smart-extras": {
-      "description": "SmartThings client + Find, Gaming Hub daemons, Samsung Health services, ambient sound, AOV dashboard and the ad player. Verified present. These are optional features, not malware \u2014 disable only if unwanted.",
+      "description": "Full SmartThings stack (client, thing, hub, plugin runtime, streaming, app, partial-app, Find daemon/ondemand), Gaming Hub daemons, Samsung Health services, ambient sound, AOV dashboard and the ad player. Verified present. Optional features, not malware \u2014 disable only if unwanted.",
       "app_ids": [
         "com.samsung.tizen.smartthings-client",
+        "com.samsung.tizen.smartthings-hub",
+        "com.samsung.tizen.smartthings-plugin",
+        "com.samsung.tizen.smartthings-plugin-platform",
+        "com.samsung.tizen.smartthings-streaming",
         "com.samsung.tizen.smartthings-thing",
+        "com.samsung.tv.SmartThingsApp",
         "com.samsung.tv.adplayer",
         "com.samsung.tv.ambient-sound",
         "com.samsung.tv.aov-dashboard",
@@ -75,6 +80,7 @@
         "com.samsung.tv.ghservice",
         "com.samsung.tv.health-mde-service",
         "com.samsung.tv.health-mde-service-view",
+        "com.samsung.tv.smartthings-partial-app",
         "com.samsung.tv.smartthingsfind-daemon",
         "com.samsung.tv.smartthingsfind-ondemand",
         "samsunghealth-service-tv"
