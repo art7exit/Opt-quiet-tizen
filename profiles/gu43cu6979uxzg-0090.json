@@ -62,6 +62,7 @@
       "description": "SmartThings client + Find, Gaming Hub daemons, Samsung Health services, ambient sound, AOV dashboard and the ad player. Verified present. These are optional features, not malware \u2014 disable only if unwanted.",
       "app_ids": [
         "com.samsung.tizen.smartthings-client",
+        "com.samsung.tizen.smartthings-thing",
         "com.samsung.tv.adplayer",
         "com.samsung.tv.ambient-sound",
         "com.samsung.tv.aov-dashboard",
