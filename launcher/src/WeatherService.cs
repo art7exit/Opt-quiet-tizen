@@ -239,8 +239,7 @@ sealed class WeatherService
 
     long localSec=time[start].GetInt64()+offset;
     int hour24=(int)(((localSec/3600)%24+24)%24);
-    int h12=hour24%12; if(h12==0) h12=12;
-    string label=h12+(hour24<12?" AM":" PM");
+    string label=hour24.ToString("00",CultureInfo.InvariantCulture)+":00";
 
     list.Add(new Period{ Time=label, Temperature=(int)Math.Round(temp),
      Icon=Resolve(icon, isDay!=0), RainMm=total, Wet=wet });

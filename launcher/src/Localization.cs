@@ -689,4 +689,10 @@ public static class Localization
         var ci = GetCulture(code);
         return dt.ToString("ddd, MMM d · h:mm tt", ci);
     }
+
+    // CleanFrame-style clock: time only, 24-hour (owner preference).
+    public static string FormatTime(DateTime dt, string code)
+    {
+        return dt.ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
 }

@@ -16,5 +16,10 @@
   "settings": "CleanFrame original utility outline, 24px grid / 1.6px stroke",
   "home": "CleanFrame original utility outline, 24px grid / 1.6px stroke",
   "workspace": "User-supplied computer.svg from SVG Repo, recolored white.",
+  "crunchyroll": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/crunchyroll.svg (CC0; recoloured white)",
+  "paramountplus": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/paramountplus.svg (CC0; recoloured white)",
+  "samsunginternet": "CleanFrame original globe/browser glyph, 24px grid / 1.6px stroke (Samsung Internet not in Simple Icons).",
+  "galaxystore": "CleanFrame original shopping-bag glyph, 24px grid / 1.6px stroke (Galaxy Store not in Simple Icons).",
+  "plutotv": "CleanFrame original play-screen glyph, 24px grid / 1.6px stroke (Pluto TV not in Simple Icons).",
   "weather/*": "CleanFrame original weather glyphs; split from the launcher/ weather-icons.svg sprite into per-symbol 32px SVGs (sun, moon, partly, nightPartly, cloud, fog, rain, snow, storm, drizzle, showers, drop). Shared gradients/paths inlined per file."
 }

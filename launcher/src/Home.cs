@@ -13,8 +13,15 @@ public sealed class QuietHome : NUIApplication
  static readonly string Root=ResolveRoot();
  static string ResolveRoot(){
   const string opt="/opt/usr/share/quiet-tizen/quiet-home/";
-  try{ if(System.IO.Directory.Exists(opt)) return opt; }catch{}
-  return System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"..","res","quiet-home"))+"/";
+  try{
+   string own=System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,"..","res","quiet-home"))+"/";
+   // Prefer the app's own bundled resources (self-contained standalone build).
+   // Fall back to the shared /opt assets used by the container-swapped home app
+   // (e.g. the SelfDiagnosis host, whose own res/quiet-home does not exist).
+   if(System.IO.Directory.Exists(own)) return own;
+   if(System.IO.Directory.Exists(opt)) return opt;
+   return own;
+  }catch{ return opt; }
  }
  const string StateFile="/tmp/quiet-home-state.txt";
  const string ConfigPath="/opt/usr/home/owner/data/quiet-home-config.json";
@@ -114,6 +121,7 @@ public sealed class QuietHome : NUIApplication
 
  CultureInfo GetCurrentCulture() => Localization.GetCulture(CurrentLangCode);
  string GetFormattedDate() => Localization.FormatDate(DateTime.Now, CurrentLangCode);
+ string GetFormattedTime() => Localization.FormatTime(DateTime.Now, CurrentLangCode);
 
 
  // Launcher Settings Modal state
@@ -177,7 +185,7 @@ public sealed class QuietHome : NUIApplication
   RefreshSource();selected=SourceIndex();BuildPage();
   clockTimer=new Tizen.NUI.Timer(5000);
   clockTimer.Tick+=(s,e)=>{
-   if(clock!=null)clock.Text=GetFormattedDate();
+   if(clock!=null)clock.Text=GetFormattedTime();
 #if !UNPRIVILEGED_LITE
    try{ ApplyWeather(); }catch{}
 #endif
@@ -383,8 +391,7 @@ public sealed class QuietHome : NUIApplication
   Window.Default.BackgroundColor=bg;
   // CleanFrame look: full-bleed photo wallpaper.
   AddWindow(new ImageView{ResourceUrl=Root+"app-icons/cf/alpine.jpg",Size2D=new Size2D(ScreenWidth,ScreenHeight),FittingMode=FittingModeType.ScaleToFill,SamplingMode=SamplingModeType.BoxThenLanczos});
-  // Gentle scrim so the clock and dock stay legible over any photo.
-  AddWindow(new View{Position2D=new Position2D(0,0),Size2D=new Size2D(ScreenWidth,SclY(300)),BackgroundColor=new Color(0,0,0,0.18f)});
+  // Gentle scrim behind the dock so tiles stay legible over any photo.
   AddWindow(new View{Position2D=new Position2D(0,SclY(620)),Size2D=new Size2D(ScreenWidth,SclY(460)),BackgroundColor=new Color(0,0,0,0.12f)});
 
   // Page navigation now lives in the top-right icons; keep an invisible tab array so
@@ -392,7 +399,7 @@ public sealed class QuietHome : NUIApplication
   tabs=new TextLabel[3];
   for(int i=0;i<3;i++){tabs[i]=TextWindow("",-4000,-4000,SclX(10),SclY(10),SclF(2),muted);tabs[i].Opacity=0;}
 
-  clock=TextWindow(GetFormattedDate(),SclX(140),SclY(64),SclX(900),SclY(70),SclF(48),ink,"Medium");clock.HorizontalAlignment=HorizontalAlignment.Begin;
+  clock=TextWindow(GetFormattedTime(),SclX(1200),SclY(44),SclX(600),SclY(78),SclF(56),ink,"Semibold");clock.HorizontalAlignment=HorizontalAlignment.End;
 #if !UNPRIVILEGED_LITE
   if(page==0) BuildWeather();
 #endif
@@ -453,7 +460,7 @@ public sealed class QuietHome : NUIApplication
   Toolbar(T("inputs"),"sources","hdmi",0,T("inputs"));
   Toolbar(T("apps"),"page:1","apps",1,T("apps"));
   Toolbar(T("settings"),"page:2","settings",2,T("settings"));
-  toolbarHint=TextWindow("",SclX(1400),SclY(170),SclX(440),SclY(45),SclF(24),ink);toolbarHint.HorizontalAlignment=HorizontalAlignment.End;
+  toolbarHint=TextWindow("",SclX(1360),SclY(214),SclX(440),SclY(45),SclF(24),ink);toolbarHint.HorizontalAlignment=HorizontalAlignment.End;
   detail=TextWindow("",SclX(80),SclY(1030),SclX(1320),SclY(35),SclF(20),muted);
   notice=TextWindow("",SclX(80),SclY(1008),SclX(1760),SclY(34),SclF(22),accent);
   var hint=TextWindow(reordering?T("reorder_hint"):page==1?(AppLibrary.PageCount(library.Count)<=1?T("back_to_home")+" · Select to open":libraryPage+1<AppLibrary.PageCount(library.Count)?"Down for more apps · "+T("back_to_home"):"Up for previous apps · "+T("back_to_home")):T("back_to_input"),SclX(1310),SclY(1030),SclX(530),SclY(35),SclF(20),muted);hint.HorizontalAlignment=HorizontalAlignment.End;
@@ -491,9 +498,11 @@ public sealed class QuietHome : NUIApplication
    int w=SclX(328),h=SclY(184);
    int x=SclX(80)+(i%5)*SclX(358),y=SclY(266)+(i/5)*SclY(245);
    var shadow=Add(new ImageView{ResourceUrl=Root+"shadow-app.svg",Position2D=new Position2D(x-SclX(24),y-SclY(10)),Size2D=new Size2D(w+SclX(48),h+SclY(64))});
-   var card=Panel(x+w/2,y+h/2,w,h,HexColor(app.Background),SclX(24));
+   var card=Panel(x+w/2,y+h/2,w,h,new Color(0,0,0,0),SclX(24));
    card.PivotPoint=new Position(.5f,.5f,.5f);card.PositionUsesPivotPoint=true;
-   AddAppArtwork(card,app,w,h);
+   // Frosted glass tile carrying a monochrome brand glyph (CleanFrame look).
+   card.Add(new View{Position2D=new Position2D(SclX(6),SclY(6)),Size2D=new Size2D(w-SclX(12),h-SclY(12)),CornerRadius=new Vector4(SclX(24),SclX(24),SclX(24),SclX(24)),BackgroundColor=new Color(0.07f,0.09f,0.13f,0.74f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.16f),BorderlineOffset=-1f});
+   AddAppGlyph(card,app,w,h);
    var ring=new View{Size2D=new Size2D(w,h),BackgroundColor=new Color(0,0,0,0),CornerRadius=new Vector4(SclX(24),SclX(24),SclX(24),SclX(24)),BorderlineWidth=SclX(4),BorderlineOffset=-1.0f,BorderlineColor=accent,Opacity=0};
    card.Add(ring);
    slots.Add(new Slot{Card=card,Shadow=shadow,FocusRing=ring,Label=null,Name=app.Name,Action="app:"+app.Id,Description=app.Name,Row=i/5,X=x,Y=y,W=w,H=h});
@@ -540,22 +549,49 @@ public sealed class QuietHome : NUIApplication
   catch(Exception ex){DebugLog.Warn("Color", "HexColor failed for " + hex, ex);return white;}
  }
 
- void AddAppArtwork(View card,LibraryApp app,int w,int h)
+ // Maps a catalog app to a monochrome CleanFrame glyph (app-icons/cf/<name>.svg),
+ // or null when none exists (the tile then falls back to a centred name).
+ static string CfIconFor(LibraryApp app)
  {
-  if(!app.Utility){
-   // Render exactly like the (working) dock tiles: bare ImageView for SVG, and
-   // ScaleToFill for PNG. Missing asset files leave the card's background colour.
-   string ap=Root+app.Asset;
-   if(File.Exists(ap)){
-    if(app.Asset.EndsWith(".png"))
-     card.Add(new ImageView{ResourceUrl=ap,Size2D=new Size2D(w,h),FittingMode=FittingModeType.ScaleToFill,SamplingMode=SamplingModeType.BoxThenLanczos});
-    else
-     card.Add(new ImageView{ResourceUrl=ap,Size2D=new Size2D(w,h)});
-   }
+  if(app==null||app.Utility||string.IsNullOrEmpty(app.Name)) return null;
+  string key=app.Name.ToLowerInvariant().Replace(" ","").Replace("+","").Replace(".","").Replace("-","");
+  switch(key){
+   case "netflix": return "netflix";
+   case "youtube": return "youtube";
+   case "hbomax": return "hbomax";
+   case "disney": case "disneyplus": return "disneyplus";
+   case "primevideo": return "primevideo";
+   case "ard": return "ard";
+   case "appletv": return "appletv";
+   case "tubi": case "tubitv": return "tubi";
+   case "applemusic": return "applemusic";
+   case "spotify": return "spotify";
+   case "stremio": return "stremio";
+   case "crunchyroll": return "crunchyroll";
+   case "paramount": case "paramountplus": return "paramountplus";
+   case "plutotv": case "pluto": return "plutotv";
+   case "samsunginternet": return "samsunginternet";
+   case "galaxystore": return "galaxystore";
+   default: return null;
   }
+ }
+
+ void AddAppGlyph(View card,LibraryApp app,int w,int h)
+ {
   if(app.Utility){
    card.Add(new View{Position2D=new Position2D(w/2-SclX(28),h/2-SclY(2)),Size2D=new Size2D(SclX(56),SclY(4)),BackgroundColor=ink});
    card.Add(new View{Position2D=new Position2D(w/2-SclX(2),h/2-SclY(28)),Size2D=new Size2D(SclX(4),SclY(56)),BackgroundColor=ink});
+   return;
+  }
+  string cf=CfIconFor(app);
+  string svg=cf!=null?Root+"app-icons/cf/"+cf+".svg":null;
+  if(svg!=null&&File.Exists(svg)){
+   int ic=SclX(70);
+   card.Add(new ImageView{ResourceUrl=svg,Size2D=new Size2D(ic,ic),Position2D=new Position2D(w/2-ic/2,SclY(40)),Color=white,Opacity=0.92f});
+   var lab=Label(app.Name,SclX(8),SclY(120),w-SclX(16),SclY(48),SclF(28),captionMuted,"Medium");lab.HorizontalAlignment=HorizontalAlignment.Center;card.Add(lab);
+  }else{
+   // CleanFrame's own fallback for logo-less apps: a centred name.
+   var lab=Label(app.Name,SclX(12),0,w-SclX(24),h,SclF(34),white,"Semibold");lab.HorizontalAlignment=HorizontalAlignment.Center;lab.MultiLine=true;card.Add(lab);
   }
  }
 
@@ -576,10 +612,8 @@ public sealed class QuietHome : NUIApplication
    quickCache[icon]=img;
    artworkPreloadRoot.Add(img);
   }
-  foreach(var app in library)if(!app.Utility)GetArtwork(app,SclX(328),SclY(184));
-  foreach(var id in new[]{"org.tizen.netflix-app","com.samsung.tv.cobalt-yt","org.tizen.primevideo"}){
-   var app=library.Find(a=>a.Id==id);if(app!=null)GetArtwork(app,SclX(253),SclY(126));
-  }
+  // Grid tiles now use monochrome cf glyphs, not per-app Asset artwork, so no
+  // app-artwork preload is needed (it also avoided loading missing Asset files).
  }
 
  CachedArtwork GetArtwork(LibraryApp app,int w,int h)
@@ -726,8 +760,9 @@ public sealed class QuietHome : NUIApplication
  void Toolbar(string label,string action,string icon,int n,string description="")
  {
   int tbSize=SclX(64);
-  int x=SclX(1592)+n*SclX(76);
-  int y=SclY(72);
+  // Right edge of the last tile lands at 1800 (120px padding), matching the clock.
+  int x=SclX(1584)+n*SclX(76);
+  int y=SclY(140);
   var card=Panel(x+tbSize/2,y+tbSize/2,tbSize,tbSize,new Color(0,0,0,0),SclX(20));card.PivotPoint=new Position(.5f,.5f,.5f);card.PositionUsesPivotPoint=true;
   var plate=new View{Size2D=new Size2D(tbSize,tbSize),CornerRadius=new Vector4(SclX(20),SclX(20),SclX(20),SclX(20)),BackgroundColor=new Color(1,1,1,0.18f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.28f),BorderlineOffset=-1f,Opacity=0};
   card.Add(plate);
@@ -747,18 +782,26 @@ public sealed class QuietHome : NUIApplication
  void BuildWeather()
  {
   if(weather==null||!weather.Enabled) return;
-  int lx=SclX(140);
-  weatherIcon=(ImageView)AddWindow(new ImageView{Position2D=new Position2D(lx,SclY(150)),Size2D=new Size2D(SclX(76),SclY(76)),Opacity=0});
-  weatherTemp=TextWindow("",lx+SclX(90),SclY(150),SclX(360),SclY(78),SclF(58),ink,"Display");weatherTemp.HorizontalAlignment=HorizontalAlignment.Begin;
-  weatherForecast=TextWindow("",lx,SclY(248),SclX(780),SclY(44),SclF(26),new Color(1,1,1,0.86f),"Medium");weatherForecast.HorizontalAlignment=HorizontalAlignment.Begin;
+  // Frosted glass panel, identical to the dock mat the 6 main apps sit on
+  // (same dark translucency and corner radius). Its edges match the clock's
+  // screen padding (top 44, side 120) so the two corners read as a pair.
+  AddWindow(new View{Position2D=new Position2D(SclX(120),SclY(44)),Size2D=new Size2D(SclX(720),SclY(372)),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.18f),BorderlineOffset=-1f});
+  int lx=SclX(156);
+  // CleanFrame order: current temperature first, condition glyph to its right.
+  weatherTemp=TextWindow("",lx,SclY(76),SclX(170),SclY(78),SclF(58),ink,"Display");weatherTemp.HorizontalAlignment=HorizontalAlignment.Begin;
+  weatherIcon=(ImageView)AddWindow(new ImageView{Position2D=new Position2D(lx+SclX(170),SclY(82)),Size2D=new Size2D(SclX(66),SclY(66)),Opacity=0});
+  weatherForecast=TextWindow("",lx,SclY(170),SclX(640),SclY(44),SclF(26),new Color(1,1,1,0.86f),"Medium");weatherForecast.HorizontalAlignment=HorizontalAlignment.Begin;
+  // Divider above the six-hour outlook row (CleanFrame's grid top border).
+  AddWindow(new View{Position2D=new Position2D(lx,SclY(224)),Size2D=new Size2D(SclX(660),Math.Max(1,SclY(2))),BackgroundColor=new Color(1,1,1,0.34f)});
   periodTime=new TextLabel[4];periodTemp=new TextLabel[4];periodRain=new TextLabel[4];periodIcon=new ImageView[4];
   for(int i=0;i<4;i++){
-   int cx=lx+i*SclX(168),cy=SclY(314);
+   int cx=lx+i*SclX(168),cy=SclY(244);
    periodTime[i]=TextWindow("",cx,cy,SclX(156),SclY(34),SclF(22),new Color(1,1,1,0.86f),"Semibold");periodTime[i].HorizontalAlignment=HorizontalAlignment.Begin;
    periodIcon[i]=(ImageView)AddWindow(new ImageView{Position2D=new Position2D(cx,cy+SclY(42)),Size2D=new Size2D(SclX(44),SclY(44)),Opacity=0});
    periodTemp[i]=TextWindow("",cx+SclX(52),cy+SclY(42),SclX(104),SclY(48),SclF(32),ink,"Semibold");periodTemp[i].HorizontalAlignment=HorizontalAlignment.Begin;
    periodRain[i]=TextWindow("",cx,cy+SclY(94),SclX(156),SclY(32),SclF(20),new Color(0.83f,0.93f,0.98f,1),"Medium");periodRain[i].HorizontalAlignment=HorizontalAlignment.Begin;
   }
+  TextWindow("Open-Meteo",lx,SclY(378),SclX(300),SclY(28),SclF(17),new Color(1,1,1,0.5f),"Medium").HorizontalAlignment=HorizontalAlignment.Begin;
   ApplyWeather();
  }
 
@@ -1066,7 +1109,7 @@ public sealed class QuietHome : NUIApplication
    string key=k;
    if(area!=1)return false;
    int curCol=selected%5;int curRow=selected/5;
-   if(k=="Up"&&curRow==0){area=0;UpdateFocus();return true;}
+   if(k=="Up"&&curRow==0){var r=Row(-1);if(r.Count>0){area=3;selected=r[Math.Min(1,r.Count-1)];}else area=0;UpdateFocus();return true;}
    if(k=="Down"){
     int totalVisible=AppLibrary.VisibleCount(library.Count,libraryPage);
     int nextRowFirst=(curRow+1)*5;
@@ -1079,7 +1122,7 @@ public sealed class QuietHome : NUIApplication
     }
    }
    int next=AppLibrary.Move(library.Count,libraryPage*AppLibrary.PageSize+selected,key);
-   if(next<0){area=0;UpdateFocus();return true;}
+   if(next<0){var r=Row(-1);if(r.Count>0){area=3;selected=r[Math.Min(1,r.Count-1)];}else area=0;UpdateFocus();return true;}
    int nextPage=next/AppLibrary.PageSize;selected=next%AppLibrary.PageSize;
    if(nextPage!=libraryPage){libraryPage=nextPage;PlayTick();BuildPage(true);}else UpdateFocus();
    return true;
