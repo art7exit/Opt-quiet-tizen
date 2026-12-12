@@ -158,5 +158,15 @@
     "Background": "#0F0F0F",
     "Width": 512,
     "Height": 512
+  },
+  {
+    "Name": "Samsung TV Plus",
+    "Id": "HEPsqFNie0.tvplusstandalone",
+    "Asset": "app-icons/cf/tvplus.svg",
+    "Description": "Free TV",
+    "Fit": "contain",
+    "Background": "#0F0F0F",
+    "Width": 512,
+    "Height": 512
   }
 ]

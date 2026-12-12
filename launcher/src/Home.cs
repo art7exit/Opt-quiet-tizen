@@ -180,6 +180,9 @@ public sealed class QuietHome : NUIApplication
   // OmegaTube is a curated favorite even if the saved catalog predates it.
   if(!library.Exists(a=>a.Id=="org.omegatube.app"))
    library.Add(new LibraryApp{Name="OmegaTube",Id="org.omegatube.app",Asset="app-icons/cf/omegatube.svg",Width=512,Height=512,Background="#0F0F0F",Utility=false});
+  // Samsung TV Plus: curated favorite on the all-apps page (also the dock tile).
+  if(!library.Exists(a=>a.Id=="HEPsqFNie0.tvplusstandalone"))
+   library.Add(new LibraryApp{Name="Samsung TV Plus",Id="HEPsqFNie0.tvplusstandalone",Asset="app-icons/cf/tvplus.svg",Width=512,Height=512,Background="#0F0F0F",Utility=false});
   AppendInstalled();
   Window.Default.BackgroundColor=bg;
   Window.Default.Title="Opt-quiet-tizen";Window.Default.KeyEvent+=OnKey;
@@ -433,10 +436,10 @@ public sealed class QuietHome : NUIApplication
   if(page==0){
    // CleanFrame glass dock: a frosted translucent mat with monochrome app tiles.
    int matX=SclX(208),matY=SclY(676),matW=SclX(1504),matH=SclY(232);
-   Add(new View{Position2D=new Position2D(matX,matY),Size2D=new Size2D(matW,matH),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.18f),BorderlineOffset=-1f});
+   Add(new View{Position2D=new Position2D(matX,matY),Size2D=new Size2D(matW,matH),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(2),BorderlineColor=new Color(1,1,1,0.30f),BorderlineOffset=-1f});
    Dock("YouTube","app:9Ur5IzDKqV.TizenYouTube","youtube",0);
    Dock("Netflix","app:org.tizen.netflix-app","netflix",1);
-   Dock("Prime Video","app:org.tizen.primevideo","primevideo",2);
+   Dock("Live TV","app:HEPsqFNie0.tvplusstandalone","tvplus",2);
    Dock("Disney+","app:MCmYXNxgcu.DisneyPlus","disneyplus",3);
    Dock("HBO Max","app:5b8c3eb16b.BeamCTVDev","hbomax",4);
    Dock("ARD","app:SrAoJxGQUf.ARD","ard",5);
@@ -475,7 +478,7 @@ public sealed class QuietHome : NUIApplication
   toolbarHint=TextWindow("",SclX(1360),SclY(214),SclX(440),SclY(45),SclF(24),ink);toolbarHint.HorizontalAlignment=HorizontalAlignment.End;
   detail=TextWindow("",SclX(80),SclY(1030),SclX(1320),SclY(35),SclF(20),muted);
   notice=TextWindow("",SclX(80),SclY(1008),SclX(1760),SclY(34),SclF(22),accent);
-  var hint=TextWindow(reordering?T("reorder_hint"):page==1?(AppLibrary.PageCount(library.Count)<=1?T("back_to_home")+" · Select to open":libraryPage+1<AppLibrary.PageCount(library.Count)?"Down for more apps · "+T("back_to_home"):"Up for previous apps · "+T("back_to_home")):T("back_to_input"),SclX(1310),SclY(1030),SclX(530),SclY(35),SclF(20),muted);hint.HorizontalAlignment=HorizontalAlignment.End;
+  var hint=TextWindow(reordering?T("reorder_hint"):page==1?(AppLibrary.PageCount(library.Count)<=1?T("back_to_home")+" · Select to open":libraryPage+1<AppLibrary.PageCount(library.Count)?"Down for more apps · "+T("back_to_home"):"Up for previous apps · "+T("back_to_home")):page==2?T("back_to_home"):"",SclX(1310),SclY(1030),SclX(530),SclY(35),SclF(20),muted);hint.HorizontalAlignment=HorizontalAlignment.End;
 
   RebuildRowCache();lastFocusedSlot=-1;
   selected=Math.Max(0,Math.Min(selected,slots.Count-1));UpdateFocus(false);
@@ -617,6 +620,8 @@ public sealed class QuietHome : NUIApplication
    case "hbomax": return "hbomax";
    case "disney": case "disneyplus": return "disneyplus";
    case "primevideo": return "primevideo";
+   case "samsungtvplus": return "tvplus";
+   case "tvplus": return "tvplus";
    case "ard": return "ard";
    case "appletv": return "appletv";
    case "tubi": case "tubitv": return "tubi";
@@ -842,7 +847,7 @@ public sealed class QuietHome : NUIApplication
   // Frosted glass panel, identical to the dock mat the 6 main apps sit on
   // (same dark translucency and corner radius). Its edges match the clock's
   // screen padding (top 44, side 120) so the two corners read as a pair.
-  AddWindow(new View{Position2D=new Position2D(SclX(120),SclY(44)),Size2D=new Size2D(SclX(720),SclY(372)),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(1),BorderlineColor=new Color(1,1,1,0.18f),BorderlineOffset=-1f});
+  AddWindow(new View{Position2D=new Position2D(SclX(120),SclY(44)),Size2D=new Size2D(SclX(720),SclY(372)),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(2),BorderlineColor=new Color(1,1,1,0.30f),BorderlineOffset=-1f});
   int lx=SclX(156);
   // CleanFrame order: current temperature first, condition glyph to its right.
   weatherTemp=TextWindow("",lx,SclY(76),SclX(170),SclY(78),SclF(58),ink,"Display");weatherTemp.HorizontalAlignment=HorizontalAlignment.Begin;
@@ -1222,14 +1227,16 @@ public sealed class QuietHome : NUIApplication
  {
   if(sourceOverlay!=null)return;
   sourceRow=SourceIndex();
-  sourceOverlay=new View{Position2D=new Position2D(0,0),Size2D=new Size2D(ScreenWidth,ScreenHeight),BackgroundColor=new Color(0,0,0,0.45f)};
+  sourceOverlay=new View{Position2D=new Position2D(0,0),Size2D=new Size2D(ScreenWidth,ScreenHeight),BackgroundColor=new Color(0,0,0,0.12f)};
   string[] labels={"HDMI 1","HDMI 2","HDMI 3","S Home"};
-  int bw=SclX(190),bh=SclY(60)*labels.Length+SclY(24),bx=SclX(1492),by=SclY(150);
-  var box=new View{Position2D=new Position2D(bx,by),Size2D=new Size2D(bw,bh),CornerRadius=new Vector4(SclX(20),SclX(20),SclX(20),SclX(20)),BackgroundColor=darkMode?new Color(0.12f,0.15f,0.22f,0.98f):new Color(0.96f,0.96f,0.98f,0.98f)};
+  // Align the dropdown's top-left under the bottom-left of the inputs button (n=0:
+  // left SclX(1584), top SclY(140), size SclX(64)); styled like the glass dock mat.
+  int bw=SclX(190),bh=SclY(60)*labels.Length+SclY(24),bx=SclX(1584),by=SclY(140)+SclX(64)+SclY(10);
+  var box=new View{Position2D=new Position2D(bx,by),Size2D=new Size2D(bw,bh),CornerRadius=new Vector4(SclX(48),SclX(48),SclX(48),SclX(48)),BackgroundColor=new Color(0.10f,0.12f,0.15f,0.34f),BorderlineWidth=SclX(2),BorderlineColor=new Color(1,1,1,0.30f),BorderlineOffset=-1f};
   sourceOverlay.Add(box);
   sourceRowViews=new View[labels.Length];
   for(int i=0;i<labels.Length;i++){
-   var row=new View{Position2D=new Position2D(SclX(12),SclY(12)+i*SclY(60)),Size2D=new Size2D(bw-SclX(24),SclY(54)),CornerRadius=new Vector4(SclX(14),SclX(14),SclX(14),SclX(14))};
+   var row=new View{Position2D=new Position2D(SclX(12),SclY(12)+i*SclY(60)),Size2D=new Size2D(bw-SclX(24),SclY(54)),CornerRadius=new Vector4(SclX(36),SclX(36),SclX(36),SclX(36))};
    row.Add(new TextLabel{Text=labels[i],Position2D=new Position2D(SclX(18),SclY(9)),Size2D=new Size2D(bw-SclX(48),SclY(38)),PixelSize=SclF(30),FontFamily="Quiet Inter Medium",TextColor=ink});
    box.Add(row);sourceRowViews[i]=row;
   }

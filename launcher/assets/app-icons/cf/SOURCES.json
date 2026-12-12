@@ -22,5 +22,6 @@
   "galaxystore": "CleanFrame original shopping-bag glyph, 24px grid / 1.6px stroke (Galaxy Store not in Simple Icons).",
   "plutotv": "CleanFrame original play-screen glyph, 24px grid / 1.6px stroke (Pluto TV not in Simple Icons).",
   "weather/*": "CleanFrame original weather glyphs; split from the launcher/ weather-icons.svg sprite into per-symbol 32px SVGs (sun, moon, partly, nightPartly, cloud, fog, rain, snow, storm, drizzle, showers, drop). Shared gradients/paths inlined per file.",
-  "omegatube": "CleanFrame original omega (\u03a9) glyph, 24px grid / stroke (OmegaTube has no public brand mark)."
+  "omegatube": "CleanFrame original omega (\u03a9) glyph, 24px grid / stroke (OmegaTube has no public brand mark).",
+  "tvplus": "CleanFrame original glyph: TV screen with a plus (Samsung TV Plus has no CC0 brand mark), 24px grid / stroke."
 }
