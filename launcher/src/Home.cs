@@ -152,6 +152,7 @@ public sealed class QuietHome : NUIApplication
  {
   base.OnCreate();
   NativeCapabilities.Initialize();
+  ClampVolume();
   DebugLog.OnErrorLogged += (msg) => ShowError(msg);
   try{
    fontLoaded=FontClient.Instance.AddCustomFontDirectory(Root+"fonts");
@@ -256,6 +257,7 @@ public sealed class QuietHome : NUIApplication
   base.OnResume();
   try{
    Window.Default.Raise();
+   ClampVolume();
    clockTimer?.Start();
 #if !UNPRIVILEGED_LITE
    weather?.Start();
@@ -504,6 +506,22 @@ public sealed class QuietHome : NUIApplication
  // Refresh the dynamic (installed-app) tail of the library. Curated entries keep
  // their styled glyphs and order at the front; every other launchable, non-hidden
  // app on the device is appended (sorted by label). Run at startup and on resume.
+ // Home volume ceiling. Whenever Home is shown (startup and on return from an
+ // app), if the master volume is above this level, pull it down to it. It never
+ // raises a quieter setting, touches no system/audio config, and is not a true
+ // system cap (it bounds the level you *enter* apps with; raising volume inside a
+ // running app is still possible). This firmware exposes no settable max-volume.
+ const int MaxHomeVolume=50;
+ void ClampVolume()
+ {
+  try{
+   if(!NativeCapabilities.HasVolume) return;
+   int v;
+   if(NativeCapabilities.GetMasterVolume(out v) && v>MaxHomeVolume)
+    NativeCapabilities.SetMasterVolume(MaxHomeVolume);
+  }catch(Exception ex){ DebugLog.Warn("Volume","clamp failed",ex); }
+ }
+
  const string AppBaselinePath="/opt/usr/home/owner/data/quiet-home-appbaseline.json";
 
  // Ids of the apps present the first time we ever scanned. Pre-existing apps are
