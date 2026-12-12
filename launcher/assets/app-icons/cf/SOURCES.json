@@ -8,7 +8,7 @@
   "disneyplus": "https://raw.githubusercontent.com/elax46/custom-brand-icons/a53cabf49bf439023a8f33585af30d783bffe51b/icon-svg/disney-plus.svg",
   "abciview": "https://github.com/elax46/custom-brand-icons/blob/a53cabf49bf439023a8f33585af30d783bffe51b/icon-svg/abc-australia.svg (MIT; recoloured white)",
   "sbs": "https://github.com/elax46/custom-brand-icons/blob/a53cabf49bf439023a8f33585af30d783bffe51b/icon-svg/sbs-chill.svg (MIT; feather contour extracted, recoloured white and viewBox cropped)",
-  "ard": "User-supplied ARD logo SVG, recolored white at the owner’s request.",
+  "ard": "User-supplied ARD logo SVG, recolored white at the owner\u2019s request.",
   "hdmi": "CleanFrame original outline for a connected HDMI source.",
   "nvidia": "User-supplied NVIDIA logo PNG, seam-corrected and traced as a white native SVG path for the Home icon.",
   "art": "CleanFrame original utility outline, 24px grid / 1.6px stroke",
@@ -21,5 +21,6 @@
   "samsunginternet": "CleanFrame original globe/browser glyph, 24px grid / 1.6px stroke (Samsung Internet not in Simple Icons).",
   "galaxystore": "CleanFrame original shopping-bag glyph, 24px grid / 1.6px stroke (Galaxy Store not in Simple Icons).",
   "plutotv": "CleanFrame original play-screen glyph, 24px grid / 1.6px stroke (Pluto TV not in Simple Icons).",
-  "weather/*": "CleanFrame original weather glyphs; split from the launcher/ weather-icons.svg sprite into per-symbol 32px SVGs (sun, moon, partly, nightPartly, cloud, fog, rain, snow, storm, drizzle, showers, drop). Shared gradients/paths inlined per file."
+  "weather/*": "CleanFrame original weather glyphs; split from the launcher/ weather-icons.svg sprite into per-symbol 32px SVGs (sun, moon, partly, nightPartly, cloud, fog, rain, snow, storm, drizzle, showers, drop). Shared gradients/paths inlined per file.",
+  "omegatube": "CleanFrame original omega (\u03a9) glyph, 24px grid / stroke (OmegaTube has no public brand mark)."
 }

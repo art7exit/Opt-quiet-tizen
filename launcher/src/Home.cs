@@ -43,6 +43,8 @@ public sealed class QuietHome : NUIApplication
  View artworkPreloadRoot;
  int artworkViewsCreated,pageArtworkCold;
  List<LibraryApp> library=new List<LibraryApp>();
+ // App ids never auto-listed in the grid: this launcher itself and the TV shell.
+ static readonly string[] SelfIds={"org.quiethome.launcher","org.quiethome.lite","com.samsung.SelfDiagnosis","org.tizen.menu"};
  bool reordering;
  bool waitingForLongPress;
  bool longPressTriggered;
@@ -175,6 +177,10 @@ public sealed class QuietHome : NUIApplication
     ShowError("Apps error: " + ex2.Message);
    }
   }
+  // OmegaTube is a curated favorite even if the saved catalog predates it.
+  if(!library.Exists(a=>a.Id=="org.omegatube.app"))
+   library.Add(new LibraryApp{Name="OmegaTube",Id="org.omegatube.app",Asset="app-icons/cf/omegatube.svg",Width=512,Height=512,Background="#0F0F0F",Utility=false});
+  AppendInstalled();
   Window.Default.BackgroundColor=bg;
   Window.Default.Title="Opt-quiet-tizen";Window.Default.KeyEvent+=OnKey;
   PreloadArtwork();
@@ -257,11 +263,17 @@ public sealed class QuietHome : NUIApplication
    waitingForLongPress=false;
    lastKey="";
    lastKeyAt=0;
+   AppendInstalled();
    if(tabs!=null){
     if(page==0){
      area=1;
      selected=SourceIndex();
      UpdateFocus(false);
+    }else if(page==1){
+     // A newly installed/removed app shows up when you return to Home.
+     libraryPage=Math.Min(libraryPage,Math.Max(0,AppLibrary.PageCount(library.Count)-1));
+     selected=Math.Min(selected,Math.Max(0,AppLibrary.VisibleCount(library.Count,libraryPage)-1));
+     BuildPage(false);
     }else if(page==2){
      RefreshSettings();
      UpdateFocus(false);
@@ -486,6 +498,50 @@ public sealed class QuietHome : NUIApplication
   buildMilliseconds=stopwatch.ElapsedMilliseconds;WriteState("page_ready");
  }
 
+ // Refresh the dynamic (installed-app) tail of the library. Curated entries keep
+ // their styled glyphs and order at the front; every other launchable, non-hidden
+ // app on the device is appended (sorted by label). Run at startup and on resume.
+ const string AppBaselinePath="/opt/usr/home/owner/data/quiet-home-appbaseline.json";
+
+ // Ids of the apps present the first time we ever scanned. Pre-existing apps are
+ // NOT auto-listed; only apps installed AFTER this snapshot get appended.
+ HashSet<string> LoadInstallBaseline(List<string> currentIds)
+ {
+  try{
+   if(File.Exists(AppBaselinePath)){
+    var arr=System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(AppBaselinePath));
+    if(arr!=null) return new HashSet<string>(arr,StringComparer.OrdinalIgnoreCase);
+   }
+  }catch(Exception ex){ DebugLog.Warn("Library","baseline read failed",ex); }
+  // First run: snapshot everything installed now so only future installs show.
+  var baseline=new HashSet<string>(currentIds,StringComparer.OrdinalIgnoreCase);
+  try{ AtomicFileWriter.WriteAllTextSafe(AppBaselinePath, System.Text.Json.JsonSerializer.Serialize(new List<string>(baseline))); }
+  catch(Exception ex){ DebugLog.Warn("Library","baseline write failed",ex); }
+  return baseline;
+ }
+
+ // Append apps installed since the baseline snapshot after the curated favorites.
+ void AppendInstalled()
+ {
+  try{
+   library.RemoveAll(a=>a.Dynamic);
+   var curated=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+   foreach(var a in library) if(!string.IsNullOrEmpty(a.Id)) curated.Add(a.Id);
+   foreach(var s in SelfIds) curated.Add(s);
+   var installed=NativeCapabilities.GetInstalledApps();
+   var ids=new List<string>();
+   foreach(var a in installed) if(a!=null&&!string.IsNullOrEmpty(a.Id)) ids.Add(a.Id);
+   var baseline=LoadInstallBaseline(ids);
+   installed.Sort((x,y)=>string.Compare(x.Label,y.Label,StringComparison.OrdinalIgnoreCase));
+   foreach(var app in installed){
+    if(app==null||string.IsNullOrEmpty(app.Id)) continue;
+    if(curated.Contains(app.Id)) continue;    // already a styled favorite
+    if(baseline.Contains(app.Id)) continue;   // pre-existing, not newly installed
+    library.Add(new LibraryApp{Name=app.Label,Id=app.Id,Asset="",Width=1,Height=1,Dynamic=true,Utility=false});
+   }
+  }catch(Exception ex){ DebugLog.Warn("Library","AppendInstalled failed",ex); }
+ }
+
  void BuildLibrary()
  {
   if(library.Count==0){Text("Apps could not be loaded.",SclX(80),SclY(300),SclX(1500),SclY(70),SclF(32),ink);return;}
@@ -572,6 +628,7 @@ public sealed class QuietHome : NUIApplication
    case "plutotv": case "pluto": return "plutotv";
    case "samsunginternet": return "samsunginternet";
    case "galaxystore": return "galaxystore";
+   case "omegatube": return "omegatube";
    default: return null;
   }
  }
@@ -1051,7 +1108,8 @@ public sealed class QuietHome : NUIApplication
  void SaveLibrary()
  {
   try{
-   AppLibrary.Save(AppsDataPath, library);
+   // Persist only the curated catalog; dynamic installed-app entries are rediscovered.
+   AppLibrary.Save(AppsDataPath, library.FindAll(a=>!a.Dynamic));
   }catch(Exception ex){
    DebugLog.Error("Library", "SaveLibrary failed", ex);
    ShowError("Save apps failed: " + ex.Message);

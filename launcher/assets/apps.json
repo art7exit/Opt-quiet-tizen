@@ -148,5 +148,15 @@
     "Background": "#0F1C15",
     "Width": 640,
     "Height": 360
+  },
+  {
+    "Name": "OmegaTube",
+    "Id": "org.omegatube.app",
+    "Asset": "app-icons/cf/omegatube.svg",
+    "Description": "Video",
+    "Fit": "contain",
+    "Background": "#0F0F0F",
+    "Width": 512,
+    "Height": 512
   }
 ]

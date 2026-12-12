@@ -68,7 +68,30 @@ public static class NativeCapabilities
 
         [DllImport("libcapi-appfw-app-control.so.0")]
         public static extern int app_control_destroy(IntPtr app);
+
+        // App enumeration (public Tizen app-manager API, available in all profiles).
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public delegate bool AppInfoCb(IntPtr appInfo, IntPtr userData);
+
+        [DllImport("libcapi-appfw-app-manager.so.0")]
+        public static extern int app_manager_foreach_app_info(AppInfoCb callback, IntPtr userData);
+
+        [DllImport("libcapi-appfw-app-manager.so.0")]
+        public static extern int app_info_get_app_id(IntPtr appInfo, out IntPtr appId);
+
+        [DllImport("libcapi-appfw-app-manager.so.0")]
+        public static extern int app_info_get_label(IntPtr appInfo, out IntPtr label);
+
+        [DllImport("libcapi-appfw-app-manager.so.0")]
+        public static extern int app_info_is_nodisplay(IntPtr appInfo, [MarshalAs(UnmanagedType.I1)] out bool nodisplay);
+
+        [DllImport("libc.so.6", EntryPoint = "free")]
+        public static extern void free(IntPtr ptr);
     }
+
+    /// <summary>A launchable app discovered on the device.</summary>
+    public sealed class InstalledApp { public string Id; public string Label; }
 
 #if UNPRIVILEGED_LITE
     public static bool IsLiteVariant => true;
@@ -508,5 +531,51 @@ public static class NativeCapabilities
             return -1;
         }
 #endif
+    }
+
+    // Enumerate launchable, non-hidden apps installed on the device. Returns an
+    // empty list (never throws) if the app-manager library or privilege is absent.
+    public static System.Collections.Generic.List<InstalledApp> GetInstalledApps()
+    {
+        var list = new System.Collections.Generic.List<InstalledApp>();
+        try
+        {
+            NativeMethods.AppInfoCb cb = (info, ud) =>
+            {
+                try
+                {
+                    bool nd = true;
+                    try { NativeMethods.app_info_is_nodisplay(info, out nd); } catch { nd = true; }
+                    if (nd) return true;
+                    string id = PullNativeString(NativeMethods.app_info_get_app_id, info);
+                    if (string.IsNullOrEmpty(id)) return true;
+                    string label = PullNativeString(NativeMethods.app_info_get_label, info);
+                    list.Add(new InstalledApp { Id = id, Label = string.IsNullOrEmpty(label) ? id : label });
+                }
+                catch { }
+                return true; // keep iterating
+            };
+            NativeMethods.app_manager_foreach_app_info(cb, IntPtr.Zero);
+            GC.KeepAlive(cb);
+        }
+        catch (Exception ex)
+        {
+            DebugLog.Warn("Native", "GetInstalledApps failed", ex);
+        }
+        return list;
+    }
+
+    private delegate int NativeStringGetter(IntPtr handle, out IntPtr str);
+    private static string PullNativeString(NativeStringGetter getter, IntPtr handle)
+    {
+        IntPtr p = IntPtr.Zero;
+        try
+        {
+            int rc = getter(handle, out p);
+            if (rc != 0 || p == IntPtr.Zero) return null;
+            return Marshal.PtrToStringAnsi(p);
+        }
+        catch { return null; }
+        finally { if (p != IntPtr.Zero) { try { NativeMethods.free(p); } catch { } } }
     }
 }

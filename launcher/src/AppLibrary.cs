@@ -15,6 +15,10 @@ public sealed class LibraryApp
  public int Height {get;set;}
  public float[] Crop {get;set;}
  public bool Utility {get;set;}
+ // Discovered from the installed-app list at runtime (not from the catalog file).
+ // Never serialized, so a dynamic entry can never be written into the saved catalog.
+ [System.Text.Json.Serialization.JsonIgnore]
+ public bool Dynamic {get;set;}
 }
 
 public static class AppLibrary

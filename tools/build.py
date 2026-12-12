@@ -25,6 +25,7 @@ def create_manifest(variant: str) -> str:
         <privilege>http://tizen.org/privilege/network.get</privilege>
         <privilege>http://tizen.org/privilege/internet</privilege>
         <privilege>http://tizen.org/privilege/appmanager.launch</privilege>
+        <privilege>http://tizen.org/privilege/packagemanager.info</privilege>
     </privileges>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920">true</feature>
 </manifest>
