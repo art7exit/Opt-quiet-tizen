@@ -15,5 +15,6 @@
   "apps": "CleanFrame original utility outline, 24px grid / 1.6px stroke",
   "settings": "CleanFrame original utility outline, 24px grid / 1.6px stroke",
   "home": "CleanFrame original utility outline, 24px grid / 1.6px stroke",
-  "workspace": "User-supplied computer.svg from SVG Repo, recolored white."
+  "workspace": "User-supplied computer.svg from SVG Repo, recolored white.",
+  "weather/*": "CleanFrame original weather glyphs; split from the launcher/ weather-icons.svg sprite into per-symbol 32px SVGs (sun, moon, partly, nightPartly, cloud, fog, rain, snow, storm, drizzle, showers, drop). Shared gradients/paths inlined per file."
 }

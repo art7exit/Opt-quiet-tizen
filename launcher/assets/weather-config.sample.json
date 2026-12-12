@@ -1,0 +1,5 @@
+{
+  "_comment": "Copy to weather-config.json (gitignored) with your own coordinates to enable the CleanFrame weather widget. A missing file or an empty object {} keeps weather OFF and makes no network request. Data: Open-Meteo (api.open-meteo.com); the host container must hold http://tizen.org/privilege/internet.",
+  "latitude": 48.137,
+  "longitude": 11.575
+}

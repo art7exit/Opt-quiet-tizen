@@ -51,6 +51,13 @@ public sealed class QuietHome : NUIApplication
  Animation pageAnimation;
  bool fontLoaded;
  Tizen.NUI.Timer clockTimer;
+#if !UNPRIVILEGED_LITE
+ WeatherService weather;
+ ImageView weatherIcon;
+ TextLabel weatherTemp, weatherForecast;
+ TextLabel[] periodTime, periodTemp, periodRain;
+ ImageView[] periodIcon;
+#endif
  int page, selected, area=1, lastSource=15;
  string editing="";
  long buildMilliseconds;
@@ -164,8 +171,18 @@ public sealed class QuietHome : NUIApplication
   Window.Default.Title="Opt-quiet-tizen";Window.Default.KeyEvent+=OnKey;
   PreloadArtwork();
   RefreshSource();selected=SourceIndex();BuildPage();
+#if !UNPRIVILEGED_LITE
+  try{ weather=new WeatherService(); weather.Configure(Root); weather.Start(); }
+  catch(Exception ex){ DebugLog.Warn("Weather","init failed",ex); }
+#endif
   clockTimer=new Tizen.NUI.Timer(30000);
-  clockTimer.Tick+=(s,e)=>{if(clock!=null)clock.Text=GetFormattedDate();return true;};clockTimer.Start();WriteState("created");
+  clockTimer.Tick+=(s,e)=>{
+   if(clock!=null)clock.Text=GetFormattedDate();
+#if !UNPRIVILEGED_LITE
+   try{ ApplyWeather(); }catch{}
+#endif
+   return true;
+  };clockTimer.Start();WriteState("created");
  }
 
  void LoadConfig()
@@ -223,6 +240,9 @@ public sealed class QuietHome : NUIApplication
   try{
    Window.Default.Raise();
    clockTimer?.Start();
+#if !UNPRIVILEGED_LITE
+   weather?.Start();
+#endif
    RefreshSource();
    CancelLongPress();
    longPressTriggered=false;
@@ -279,6 +299,9 @@ public sealed class QuietHome : NUIApplication
    lastKey="";
    lastKeyAt=0;
    clockTimer?.Stop();
+#if !UNPRIVILEGED_LITE
+   weather?.Stop();
+#endif
    WriteState("paused");
   }catch(Exception ex){
    DebugLog.Error("Lifecycle", "OnPause exception", ex);
@@ -352,6 +375,10 @@ public sealed class QuietHome : NUIApplication
   if(pageAnimation!=null){pageAnimation.Stop();pageAnimation.Dispose();pageAnimation=null;}
   ParkArtwork();pageArtworkCold=0;
   foreach(var v in scene){Window.Default.Remove(v);v.Dispose();}scene.Clear();slots.Clear();
+#if !UNPRIVILEGED_LITE
+  // Drop stale weather view references so the 30s tick never touches disposed views.
+  weatherIcon=null;weatherTemp=null;weatherForecast=null;periodTime=null;periodTemp=null;periodRain=null;periodIcon=null;
+#endif
   pageContainer=null;
   Window.Default.BackgroundColor=bg;
   // CleanFrame look: full-bleed photo wallpaper.
@@ -366,6 +393,9 @@ public sealed class QuietHome : NUIApplication
   for(int i=0;i<3;i++){tabs[i]=TextWindow("",-4000,-4000,SclX(10),SclY(10),SclF(2),muted);tabs[i].Opacity=0;}
 
   clock=TextWindow(GetFormattedDate(),SclX(140),SclY(64),SclX(900),SclY(70),SclF(48),ink,"Medium");clock.HorizontalAlignment=HorizontalAlignment.Begin;
+#if !UNPRIVILEGED_LITE
+  if(page==0) BuildWeather();
+#endif
 
   pageContainer=new View{
    Size2D=new Size2D(ScreenWidth,ScreenHeight),
@@ -709,6 +739,56 @@ public sealed class QuietHome : NUIApplication
   card.Add(markView);
   slots.Add(new Slot{Card=card,FocusRing=plate,FillFocus=true,Mark=markView,Name=label,Action=action,Description=string.IsNullOrEmpty(description)?label:description,Row=-1,X=x,Y=y,W=tbSize,H=tbSize});
  }
+
+#if !UNPRIVILEGED_LITE
+ // CleanFrame weather: a top-left column under the clock (current conditions,
+ // today's high/low, and the next 24h in four six-hour slices). Built empty and
+ // populated by ApplyWeather(); stays invisible until a snapshot arrives.
+ void BuildWeather()
+ {
+  if(weather==null||!weather.Enabled) return;
+  int lx=SclX(140);
+  weatherIcon=(ImageView)AddWindow(new ImageView{Position2D=new Position2D(lx,SclY(150)),Size2D=new Size2D(SclX(76),SclY(76)),Opacity=0});
+  weatherTemp=TextWindow("",lx+SclX(90),SclY(150),SclX(360),SclY(78),SclF(58),ink,"Display");weatherTemp.HorizontalAlignment=HorizontalAlignment.Begin;
+  weatherForecast=TextWindow("",lx,SclY(248),SclX(780),SclY(44),SclF(26),new Color(1,1,1,0.86f),"Medium");weatherForecast.HorizontalAlignment=HorizontalAlignment.Begin;
+  periodTime=new TextLabel[4];periodTemp=new TextLabel[4];periodRain=new TextLabel[4];periodIcon=new ImageView[4];
+  for(int i=0;i<4;i++){
+   int cx=lx+i*SclX(168),cy=SclY(314);
+   periodTime[i]=TextWindow("",cx,cy,SclX(156),SclY(34),SclF(22),new Color(1,1,1,0.86f),"Semibold");periodTime[i].HorizontalAlignment=HorizontalAlignment.Begin;
+   periodIcon[i]=(ImageView)AddWindow(new ImageView{Position2D=new Position2D(cx,cy+SclY(42)),Size2D=new Size2D(SclX(44),SclY(44)),Opacity=0});
+   periodTemp[i]=TextWindow("",cx+SclX(52),cy+SclY(42),SclX(104),SclY(48),SclF(32),ink,"Semibold");periodTemp[i].HorizontalAlignment=HorizontalAlignment.Begin;
+   periodRain[i]=TextWindow("",cx,cy+SclY(94),SclX(156),SclY(32),SclF(20),new Color(0.83f,0.93f,0.98f,1),"Medium");periodRain[i].HorizontalAlignment=HorizontalAlignment.Begin;
+  }
+  ApplyWeather();
+ }
+
+ void ApplyWeather()
+ {
+  if(weather==null||!weather.Enabled||weatherTemp==null||periodTime==null) return;
+  var s=weather.Current;
+  bool show=s!=null;
+  if(weatherIcon!=null){ weatherIcon.Opacity=show?1f:0f; if(show)SetWeatherIcon(weatherIcon,s.Icon); }
+  weatherTemp.Text=show?(s.Temperature+"°C"):"";
+  weatherForecast.Text=show?s.Forecast:"";
+  for(int i=0;i<4;i++){
+   bool has=show&&s.Periods!=null&&i<s.Periods.Length;
+   var p=has?s.Periods[i]:null;
+   periodTime[i].Text=has?p.Time:"";
+   periodTemp[i].Text=has?(p.Temperature+"°"):"";
+   if(periodIcon[i]!=null){ periodIcon[i].Opacity=has?1f:0f; if(has)SetWeatherIcon(periodIcon[i],p.Icon); }
+   string rain="";
+   if(has){ if(p.RainMm>0) rain=p.RainMm<0.1?"Trace":p.RainMm.ToString("0.#",CultureInfo.InvariantCulture)+" mm"; else if(p.Wet) rain="Rain"; }
+   periodRain[i].Text=rain;
+  }
+ }
+
+ void SetWeatherIcon(ImageView v,string symbol)
+ {
+  if(string.IsNullOrEmpty(symbol)) return;
+  string path=Root+"app-icons/cf/weather/"+symbol+".svg";
+  try{ if(File.Exists(path)&&v.ResourceUrl!=path) v.ResourceUrl=path; }catch{}
+ }
+#endif
 
  void RebuildRowCache()
  {
